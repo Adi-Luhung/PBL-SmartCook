@@ -15,6 +15,8 @@ import '../profile/profile_page.dart';
 import '../recipe/panduan_masak_loader.dart';
 import 'widgets/recommendation_card.dart';
 
+enum _RecommendationSort { mostMatched, lowestCalories, highestCalories }
+
 class RecommendationPage extends ConsumerStatefulWidget {
   const RecommendationPage({
     super.key,
@@ -31,6 +33,7 @@ class RecommendationPage extends ConsumerStatefulWidget {
 
 class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   final Set<String> _toggledRedIngredients = {};
+  _RecommendationSort _sortMode = _RecommendationSort.mostMatched;
 
   void _toggleIngredientColor(String name) {
     setState(() {
@@ -343,7 +346,7 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   List<Widget> _buildResults(
     SearchQuery query,
     AsyncValue<List<RecipeMatch>> recipes,
-    int budget,
+    int? personalBudget,
   ) {
     if (query.ids.isEmpty) {
       return [
@@ -376,8 +379,236 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
             ),
           ];
         }
+        final firstIng = query.names.isNotEmpty
+            ? query.names.first.trim().toLowerCase()
+            : null;
+        final List<RecipeMatch> filtered;
+        if (personalBudget != null) {
+          filtered = list.where((r) {
+            final cal = caloriesPerPortion(r.kalori, r.beratG);
+            return cal > 0 && cal <= personalBudget;
+          }).toList();
+        } else {
+          filtered = List<RecipeMatch>.from(list);
+        }
+
+        filtered.sort((a, b) {
+          final calA = caloriesPerPortion(a.kalori, a.beratG);
+          final calB = caloriesPerPortion(b.kalori, b.beratG);
+
+          if (_sortMode == _RecommendationSort.lowestCalories) {
+            final calCmp = calA.compareTo(calB);
+            if (calCmp != 0) return calCmp;
+          } else if (_sortMode == _RecommendationSort.highestCalories) {
+            final calCmp = calB.compareTo(calA);
+            if (calCmp != 0) return calCmp;
+          }
+
+          final matchedCmp = b.matched.compareTo(a.matched);
+          if (matchedCmp != 0) return matchedCmp;
+
+          if (firstIng != null) {
+            final hasFirstA = a.matchedNames.any(
+              (n) => n.trim().toLowerCase() == firstIng,
+            );
+            final hasFirstB = b.matchedNames.any(
+              (n) => n.trim().toLowerCase() == firstIng,
+            );
+            if (hasFirstA != hasFirstB) return hasFirstB ? 1 : -1;
+          }
+
+          final scoreCmp = b.combinedScore.compareTo(a.combinedScore);
+          if (scoreCmp != 0) return scoreCmp;
+
+          return calA.compareTo(calB);
+        });
+
+        if (filtered.isEmpty && personalBudget != null) {
+          return [
+            _emptyState(
+              icon: Icons.local_fire_department_outlined,
+              message:
+                  'Belum ada resep dengan kalori ≤ $personalBudget kkal/porsi untuk bahan ini.',
+              actionLabel: 'Ubah Bahan',
+              onAction: widget.onAddIngredients,
+            ),
+          ];
+        }
+
         return [
-          for (final r in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${filtered.length} Resep Ditemukan',
+                  style: const TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+                PopupMenuButton<_RecommendationSort>(
+                  tooltip: 'Urutkan Resep',
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  color: Colors.white,
+                  elevation: 4,
+                  onSelected: (value) => setState(() => _sortMode = value),
+                  itemBuilder: (context) => [
+                    PopupMenuItem<_RecommendationSort>(
+                      value: _RecommendationSort.mostMatched,
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.checklist_rounded,
+                            size: 17,
+                            color: _sortMode == _RecommendationSort.mostMatched
+                                ? const Color(0xFF0E6E4E)
+                                : const Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Bahan Terbanyak',
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 13,
+                              fontWeight:
+                                  _sortMode == _RecommendationSort.mostMatched
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                              color:
+                                  _sortMode == _RecommendationSort.mostMatched
+                                      ? const Color(0xFF0E6E4E)
+                                      : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<_RecommendationSort>(
+                      value: _RecommendationSort.lowestCalories,
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 17,
+                            color:
+                                _sortMode == _RecommendationSort.lowestCalories
+                                    ? const Color(0xFF0E6E4E)
+                                    : const Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Kalori Terkecil',
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 13,
+                              fontWeight: _sortMode ==
+                                      _RecommendationSort.lowestCalories
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _sortMode ==
+                                      _RecommendationSort.lowestCalories
+                                  ? const Color(0xFF0E6E4E)
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<_RecommendationSort>(
+                      value: _RecommendationSort.highestCalories,
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 17,
+                            color: _sortMode ==
+                                    _RecommendationSort.highestCalories
+                                ? const Color(0xFF0E6E4E)
+                                : const Color(0xFF64748B),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Kalori Terbesar',
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 13,
+                              fontWeight: _sortMode ==
+                                      _RecommendationSort.highestCalories
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _sortMode ==
+                                      _RecommendationSort.highestCalories
+                                  ? const Color(0xFF0E6E4E)
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.tune_rounded,
+                          size: 14,
+                          color: Color(0xFF0E6E4E),
+                        ),
+                        const SizedBox(width: 5),
+                        const Text(
+                          'Urutkan: ',
+                          style: TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                        Text(
+                          _sortLabel,
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0E6E4E),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: Color(0xFF64748B),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final r in filtered)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: GestureDetector(
@@ -387,10 +618,12 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                   matchedWith: r.matchedNames.map(titleCase).join(', '),
                   imageUrl: r.imageUrl,
                   calories: caloriesPerPortion(r.kalori, r.beratG),
-                  isDiet: isDietPortion(
-                    caloriesPerPortion(r.kalori, r.beratG),
-                    budget,
-                  ),
+                  isDiet: personalBudget != null
+                      ? isDietPortion(
+                          caloriesPerPortion(r.kalori, r.beratG),
+                          personalBudget,
+                        )
+                      : null,
                   matchPercent: r.percent,
                   stepsCount: r.totalSteps,
                   bookmarked: BookmarkService.instance.isRecipeBookmarked(r.id),
@@ -409,9 +642,9 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   Widget build(BuildContext context) {
     final query = ref.watch(searchQueryProvider);
     final recipes = ref.watch(recommendationsProvider);
-    final budget = ref.watch(mealBudgetProvider);
     final dietCategory = ref.watch(userDietCategoryProvider);
     final profile = ref.watch(profileProvider).value;
+    final personalBudget = profile?.mealCalorieBudget;
     final ingredients = query.names;
 
     return ListenableBuilder(
@@ -430,12 +663,16 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                       const SizedBox(height: 14),
                       _buildIngredientsChips(ingredients),
                     ],
-                    if (profile?.bmi != null && ingredients.isNotEmpty) ...[
+                    if (personalBudget != null && ingredients.isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      _buildDietProfileBanner(dietCategory, budget, profile),
+                      _buildDietProfileBanner(
+                        dietCategory,
+                        personalBudget,
+                        profile,
+                      ),
                     ],
-                    const SizedBox(height: 20),
-                    ..._buildResults(query, recipes, budget),
+                    const SizedBox(height: 18),
+                    ..._buildResults(query, recipes, personalBudget),
                   ],
                 ),
               ),
@@ -443,6 +680,17 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
           ),
       ),
     );
+  }
+
+  String get _sortLabel {
+    switch (_sortMode) {
+      case _RecommendationSort.mostMatched:
+        return 'Bahan Terbanyak';
+      case _RecommendationSort.lowestCalories:
+        return 'Kalori Terkecil';
+      case _RecommendationSort.highestCalories:
+        return 'Kalori Terbesar';
+    }
   }
 
   Widget _buildDietProfileBanner(

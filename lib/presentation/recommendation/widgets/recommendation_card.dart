@@ -173,15 +173,19 @@ class RecommendationCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: diet
-                              ? const Color(0xFF059669)
-                              : const Color(0xFFD97706),
+                          color: Colors.white.withValues(alpha: 0.94),
                           borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: diet
+                                ? const Color(0xFFA7F3D0)
+                                : const Color(0xFFFDE68A),
+                            width: 1,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.12),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
@@ -193,14 +197,18 @@ class RecommendationCard extends StatelessWidget {
                                   ? Icons.eco_rounded
                                   : Icons.restaurant_menu_rounded,
                               size: 13,
-                              color: Colors.white,
+                              color: diet
+                                  ? const Color(0xFF0E6E4E)
+                                  : const Color(0xFFB45309),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               diet ? 'Diet Sehat' : 'Non-Diet',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: AppTextStyles.fontFamily,
-                                color: Colors.white,
+                                color: diet
+                                    ? const Color(0xFF0E6E4E)
+                                    : const Color(0xFFB45309),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),

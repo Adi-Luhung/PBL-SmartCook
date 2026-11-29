@@ -97,12 +97,36 @@ class BerandaPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<RecipeMatch> matches =
         ref.watch(recommendationsProvider).value ?? const <RecipeMatch>[];
+    final query = ref.watch(searchQueryProvider);
     final featured = ref.watch(featuredRecipesProvider);
+    final profile = ref.watch(profileProvider).value;
+    final personalBudget = profile?.mealCalorieBudget;
+    final firstIng = query.names.isNotEmpty
+        ? query.names.first.trim().toLowerCase()
+        : null;
 
-    final List<_HomeItem> items;
+    final List<_HomeItem> rawItems;
     if (matches.isNotEmpty) {
-      items = matches
-          .take(5)
+      final sortedMatches = List<RecipeMatch>.from(matches)
+        ..sort((a, b) {
+          final matchedCmp = b.matched.compareTo(a.matched);
+          if (matchedCmp != 0) return matchedCmp;
+          if (firstIng != null) {
+            final hasFirstA = a.matchedNames.any(
+              (n) => n.trim().toLowerCase() == firstIng,
+            );
+            final hasFirstB = b.matchedNames.any(
+              (n) => n.trim().toLowerCase() == firstIng,
+            );
+            if (hasFirstA != hasFirstB) return hasFirstB ? 1 : -1;
+          }
+          final scoreCmp = b.combinedScore.compareTo(a.combinedScore);
+          if (scoreCmp != 0) return scoreCmp;
+          return caloriesPerPortion(a.kalori, a.beratG).compareTo(
+            caloriesPerPortion(b.kalori, b.beratG),
+          );
+        });
+      rawItems = sortedMatches
           .map(
             (r) => _HomeItem(
               summary: r.toSummary(),
@@ -113,7 +137,7 @@ class BerandaPage extends ConsumerWidget {
           )
           .toList();
     } else {
-      items = (featured.value ?? const <RecipeSummary>[])
+      rawItems = (featured.value ?? const <RecipeSummary>[])
           .map(
             (r) => _HomeItem(
               summary: r,
@@ -124,6 +148,21 @@ class BerandaPage extends ConsumerWidget {
             ),
           )
           .toList();
+    }
+
+    final List<_HomeItem> items;
+    if (personalBudget != null) {
+      final calorieMatched = rawItems
+          .where((item) => item.calories > 0 && item.calories <= personalBudget)
+          .toList();
+      if (matches.isEmpty) {
+        calorieMatched.sort((a, b) => a.calories.compareTo(b.calories));
+      }
+      items = (calorieMatched.isNotEmpty ? calorieMatched : rawItems)
+          .take(5)
+          .toList();
+    } else {
+      items = rawItems.take(5).toList();
     }
 
     return ListenableBuilder(
@@ -175,10 +214,51 @@ class BerandaPage extends ConsumerWidget {
                     const SizedBox(height: 24),
                     Row(
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'Rekomendasi Masakan',
-                            style: AppTextStyles.h2,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Rekomendasi Masakan',
+                                style: AppTextStyles.h2,
+                              ),
+                              if (personalBudget != null) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: const Color(0xFFBFDBFE),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.local_fire_department_rounded,
+                                        size: 13,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Sesuai kebutuhan ≤ $personalBudget kkal/porsi',
+                                        style: const TextStyle(
+                                          fontFamily: AppTextStyles.fontFamily,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF1E40AF),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         const SizedBox(width: 8),
