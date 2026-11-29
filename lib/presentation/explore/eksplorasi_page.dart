@@ -15,7 +15,6 @@ import '../common/actions.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_detail_loader.dart';
 
-/// Satu resep dari database untuk ditampilkan di Eksplorasi.
 class _ExploreRecipeItem {
   const _ExploreRecipeItem({
     required this.summary,
@@ -33,14 +32,10 @@ class _ExploreRecipeItem {
 
   final RecipeSummary summary;
   final String subtitle;
-
-  /// Perkiraan kalori per porsi (lihat core/utils/nutrition.dart).
   final int calories;
 
   String get title => summary.title;
   String get time => '${summary.totalSteps} Langkah';
-
-  // Resep database belum punya foto, rating, atau ulasan.
   String? get imageUrl => summary.imageUrl;
   String? get imageAsset => null;
   bool get hasDiet => calories > 0;
@@ -66,28 +61,19 @@ class EksplorasiPage extends ConsumerStatefulWidget {
 }
 
 class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
-  /// Sesuai kolom `category` di tabel recipes.
   static const _dietDiet = 'Diet Sehat';
   static const _dietNon = 'Non-Diet';
   static const _categories = [
     'Semua',
     _dietDiet,
     _dietNon,
-    'Ayam',
-    'Ikan',
-    'Sapi',
-    'Kambing',
-    'Telur',
-    'Tahu',
-    'Tempe',
-    'Udang',
   ];
 
   final _random = Random();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   String _selectedCategory = 'Semua';
-  String? _dietFilter; // _dietDiet | _dietNon | null
+  String? _dietFilter;
   int _mealBudget = kDefaultMealBudget;
   String _searchQuery = '';
 
@@ -152,7 +138,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   String? get _categoryFilter =>
       _selectedCategory == 'Semua' ? null : _selectedCategory.toLowerCase();
 
-  /// Diet Sehat: kalori per porsi <= anggaran per makan; Non-Diet: di atasnya.
   double? get _maxKkal =>
       _dietFilter == _dietDiet ? _mealBudget.toDouble() : null;
   double? get _minKkal =>
@@ -183,8 +168,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _loadBrowse();
   }
 
-  /// Muat daftar resep untuk bagian "Paling Populer" dan "Rekomendasi".
-  /// Posisi awal diacak supaya isinya bervariasi tiap kali dibuka.
   Future<void> _loadBrowse({bool initial = false}) async {
     final seq = ++_browseSeq;
     if (!initial) {
@@ -226,8 +209,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
   }
 
-  /// Jadwalkan pencarian (ditunda 350 md agar tidak memanggil server tiap ketikan).
-  /// Panggil di dalam setState.
   void _scheduleSearch() {
     _debounce?.cancel();
     if (_searchQuery.trim().isEmpty) {
@@ -289,7 +270,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Anggaran kalori per makan berasal dari target kalori profil (BMI/TDEE).
     _mealBudget = ref.watch(mealBudgetProvider);
     ref.listen<int>(mealBudgetProvider, (previous, next) {
       if (previous != next && _dietFilter != null) {
@@ -309,63 +289,67 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
         final searchResults = _searchResults;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
-          body: SafeArea(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () => FocusScope.of(context).unfocus(),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(
-                        bottom: BorderSide(
-                          color: Color(0xFFF1F5F9),
-                          width: 1.2,
+          backgroundColor: const Color(0xFFF8F9FC),
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: Column(
+              children: [
+                Container(
+                  color: Colors.white,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Color(0xFFF1F5F9),
+                            width: 1.2,
+                          ),
                         ),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Smart',
+                                  style: TextStyle(color: Color(0xFF0F172A)),
+                                ),
+                                TextSpan(
+                                  text: 'Cook',
+                                  style: TextStyle(color: Color(0xFF084E38)),
+                                ),
+                              ],
                             ),
-                            children: [
-                              TextSpan(
-                                text: 'Smart',
-                                style: TextStyle(color: Color(0xFF0F172A)),
-                              ),
-                              TextSpan(
-                                text: 'Cook',
-                                style: TextStyle(color: Color(0xFF084E38)),
-                              ),
-                            ],
                           ),
-                        ),
-                        InkWell(
-                          onTap: _openProfile,
-                          borderRadius: BorderRadius.circular(20),
-                          child: const Tooltip(
-                            message: 'Profil',
-                            child: ProfileAvatar(radius: 18, iconSize: 20),
+                          InkWell(
+                            onTap: _openProfile,
+                            borderRadius: BorderRadius.circular(20),
+                            child: const Tooltip(
+                              message: 'Profil',
+                              child: ProfileAvatar(radius: 18, iconSize: 20),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  Expanded(
-                    child: ListView(
+                ),
+                Expanded(
+                  child: ListView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -381,7 +365,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Inspirasi hidangan lezat & bernutrisi untuk Anda',
+                          'Inspirasi hidangan lezat dan bernutrisi untuk Anda',
                           style: TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
                             fontSize: 13,
@@ -419,7 +403,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                             ),
                             decoration: InputDecoration(
                               hintText:
-                                  'Ketik nama masakan... (misal: sop, ayam)',
+                                  'Ketik nama masakan, misalnya sop',
                               hintStyle: const TextStyle(
                                 fontFamily: AppTextStyles.fontFamily,
                                 fontSize: 13.5,
@@ -701,7 +685,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                 ],
               ),
             ),
-          ),
         );
       },
     );

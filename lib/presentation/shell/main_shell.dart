@@ -109,6 +109,7 @@ class _MainShellState extends State<MainShell> {
         });
       },
       onSearchRecipesWithIngredients: _onSearchWithIngredients,
+      onProfileTap: () => _goTo(3),
     );
   }
 
@@ -135,6 +136,7 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FC),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _goTo),
     );

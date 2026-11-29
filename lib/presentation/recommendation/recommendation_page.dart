@@ -276,11 +276,10 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
     return ListenableBuilder(
       listenable: BookmarkService.instance,
       builder: (context, _) => Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Column(
-            children: [
-              _buildTopBar(),
+        backgroundColor: const Color(0xFFF8F9FC),
+        body: Column(
+          children: [
+            _buildTopBar(),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -299,7 +298,6 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -378,46 +376,51 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
 
   Widget _buildTopBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          RichText(
-            text: const TextSpan(
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
+      color: Colors.white,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'Smart',
+                      style: TextStyle(color: Color(0xFF0F172A)),
+                    ),
+                    TextSpan(
+                      text: 'Cook',
+                      style: TextStyle(color: Color(0xFF084E38)),
+                    ),
+                  ],
+                ),
               ),
-              children: [
-                TextSpan(
-                  text: 'Smart',
-                  style: TextStyle(color: Color(0xFF0F172A)),
+              InkWell(
+                onTap: _openProfile,
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
                 ),
-                TextSpan(
-                  text: 'Cook',
-                  style: TextStyle(color: Color(0xFF084E38)),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          InkWell(
-            onTap: _openProfile,
-            borderRadius: BorderRadius.circular(20),
-            child: const Tooltip(
-              message: 'Profil',
-              child: ProfileAvatar(radius: 18, iconSize: 20),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -26,8 +26,6 @@ class _HomeItem {
   final int calories;
 }
 
-/// Tab Beranda — kalau pengguna sudah memilih bahan, tampilkan resep paling
-/// cocok; kalau belum, tampilkan beberapa resep dari katalog database.
 class BerandaPage extends ConsumerWidget {
   const BerandaPage({
     super.key,
@@ -47,45 +45,50 @@ class BerandaPage extends ConsumerWidget {
 
   Widget _buildTopBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          RichText(
-            text: const TextSpan(
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
+      color: Colors.white,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'Smart',
+                      style: TextStyle(color: Color(0xFF0F172A)),
+                    ),
+                    TextSpan(
+                      text: 'Cook',
+                      style: TextStyle(color: Color(0xFF084E38)),
+                    ),
+                  ],
+                ),
               ),
-              children: [
-                TextSpan(
-                  text: 'Smart',
-                  style: TextStyle(color: Color(0xFF0F172A)),
+              InkWell(
+                onTap: () => onNavigate(3),
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
                 ),
-                TextSpan(
-                  text: 'Cook',
-                  style: TextStyle(color: Color(0xFF084E38)),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          InkWell(
-            onTap: () => onNavigate(3),
-            borderRadius: BorderRadius.circular(20),
-            child: const Tooltip(
-              message: 'Profil',
-              child: ProfileAvatar(radius: 18, iconSize: 20),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -126,23 +129,48 @@ class BerandaPage extends ConsumerWidget {
     return ListenableBuilder(
       listenable: BookmarkService.instance,
       builder: (context, _) {
-        return SafeArea(
-          child: Column(
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F9FC),
+          body: Column(
             children: [
               _buildTopBar(),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text('Halo, Mau Masak Apa?', style: AppTextStyles.h1),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pilih bahan yang ada, kami temukan resepnya, atau cari resep makanan favoritmu.',
-                      style: AppTextStyles.bodyMuted,
+                    const Text(
+                      'Halo, Mau Masak Apa?',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Temukan inspirasi lezat dari stok bahan yang ada.',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 13.5,
+                        color: Color(0xFF64748B),
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'Cari Resep Makanan',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     _SearchCard(onSearch: onSearchRecipes),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 20),
                     _HighlightCard(onTap: () => onNavigate(2)),
                     const SizedBox(height: 24),
                     Row(
@@ -251,77 +279,64 @@ class _SearchCardState extends State<_SearchCard> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: const Color(0xFFE2E8F0),
+          width: 1.2,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.search, size: 18, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Text('Cari Resep Masakan', style: AppTextStyles.label),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.inputFill,
-              borderRadius: BorderRadius.circular(10),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _searchController,
+        builder: (context, value, _) {
+          final query = value.text;
+          return TextField(
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _submitSearch(),
+            style: const TextStyle(
+              fontFamily: AppTextStyles.fontFamily,
+              fontSize: 14,
+              color: Color(0xFF1E293B),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _submitSearch(),
-                    style: AppTextStyles.body,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: 'Misal: Soto Ayam, Rendang',
-                      hintStyle: AppTextStyles.bodyMuted,
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
+            decoration: InputDecoration(
+              hintText: 'Cari soto ayam, rendang, telur',
+              hintStyle: const TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13.5,
+                color: Color(0xFF94A3B8),
+              ),
+              prefixIcon: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: Icon(
+                  Icons.search,
+                  size: 22,
+                  color: Color(0xFF0D684A),
                 ),
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _searchController,
-                  builder: (context, value, _) {
-                    final isEnabled = value.text.trim().isNotEmpty;
-                    final actionColor = isEnabled
-                        ? AppColors.primary
-                        : AppColors.textMuted;
-                    return GestureDetector(
-                      onTap: isEnabled ? _submitSearch : null,
-                      child: Row(
-                        children: [
-                          Text(
-                            'Cari',
-                            style: AppTextStyles.label.copyWith(
-                              color: actionColor,
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward,
-                            size: 14,
-                            color: actionColor,
-                          ),
-                        ],
+              ),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 48,
+                minHeight: 48,
+              ),
+              suffixIcon: query.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: Color(0xFF94A3B8),
                       ),
-                    );
-                  },
-                ),
-              ],
+                      onPressed: () => _searchController.clear(),
+                    )
+                  : null,
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -335,32 +350,68 @@ class _HighlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFE8FAF0),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFC7F3DB),
+          width: 1.2,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.checklist_rtl,
-                size: 18,
-                color: AppColors.primaryDark,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Masukkan Bahan Masakan',
-                style: AppTextStyles.label.copyWith(
-                  color: AppColors.primaryDark,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Masak dari Bahan yang Ada',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                    letterSpacing: -0.2,
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(height: 4),
+                Text(
+                  'Punya telur, tahu, atau bahan lainnya?',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          AppButton(label: 'Cari & Masukkan Bahan', onPressed: onTap),
+          const SizedBox(width: 12),
+          ElevatedButton(
+            onPressed: onTap,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF084E38),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 11,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: const Text(
+              'Pilih Bahan',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ],
       ),
     );
