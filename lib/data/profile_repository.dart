@@ -2,7 +2,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
 
-/// Profil pengguna dan dokumentasi masak.
 class ProfileRepository {
   ProfileRepository(this._db);
 
@@ -17,7 +16,6 @@ class ProfileRepository {
     return r == null ? null : UserProfile.fromJson(r);
   }
 
-  /// Simpan/ubah profil.
   Future<void> saveProfile({
     required String userId,
     String? fullName,
@@ -66,8 +64,6 @@ class ProfileRepository {
     }).toList();
   }
 
-  /// Simpan dokumentasi masak: catat di `cook_docs` tanpa upload Storage,
-  /// mengembalikan id baris (UUID). Foto disimpan lokal di perangkat.
   Future<String> saveCookDoc({
     required String userId,
     int? recipeId,
@@ -87,5 +83,13 @@ class ProfileRepository {
         .select('id')
         .single();
     return res['id'] as String;
+  }
+
+  Future<void> deleteCookDoc(String docId, String userId) async {
+    await _db
+        .from('cook_docs')
+        .delete()
+        .eq('id', docId)
+        .eq('user_id', userId);
   }
 }

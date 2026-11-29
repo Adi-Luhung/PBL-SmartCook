@@ -1,17 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/services/cook_doc_service.dart';
 import 'models.dart';
 
-/// Akses data resep, bahan, dan bookmark di Supabase.
 class RecipeRepository {
   RecipeRepository(this._db);
 
   final SupabaseClient _db;
 
-  // ── Bahan ────────────────────────────────────────────────────────────────
-
-  /// Cari bahan baku dari teks bebas (sinonim & typo ditangani di database
-  /// lewat tabel `ingredient_aliases` + pg_trgm). Null jika tidak mirip apa pun.
   Future<IngredientHit?> findIngredient(
     String text, {
     double minSim = 0.35,
@@ -30,8 +26,6 @@ class RecipeRepository {
     );
   }
 
-  /// Ubah daftar nama (mis. "Telur Ayam", "Garam & Merica") menjadi bahan baku
-  /// di database (ID + nama baku), tanpa duplikat.
   Future<List<IngredientHit>> resolveIngredients(Iterable<String> names) async {
     final hits = <int, IngredientHit>{};
     for (final raw in names) {
@@ -43,7 +37,6 @@ class RecipeRepository {
     return hits.values.toList();
   }
 
-  /// Seluruh bahan baku beserta kategorinya, populer dulu.
   Future<List<CatalogIngredient>> catalog() async {
     final res =
         await _db
@@ -55,8 +48,6 @@ class RecipeRepository {
         .map((e) => CatalogIngredient.fromJson(e as Map<String, dynamic>))
         .toList();
   }
-
-  // ── Resep ────────────────────────────────────────────────────────────────
 
   Future<List<RecipeMatch>> matchRecipes(
     List<int> ingredientIds, {
@@ -71,8 +62,6 @@ class RecipeRepository {
         .map((e) => RecipeMatch.fromJson(e as Map<String, dynamic>))
         .toList();
 
-    // Lengkapi data resep (kalori, berat, total_ingredients, dan image_url dari tabel recipes)
-    // agar data gizi dan penghitungan bobot bahan pelengkap selalu akurat.
     if (list.isNotEmpty) {
       try {
         final extra =
@@ -97,7 +86,7 @@ class RecipeRepository {
             ),
         ];
       } catch (_) {
-        // Fallback jika query extra gagal
+
       }
     }
     return list;
@@ -118,8 +107,6 @@ class RecipeRepository {
         .toList();
   }
 
-  /// Daftar resep untuk halaman Eksplorasi. [maxKkal] = hanya resep dengan kalori per porsi
-  /// <= nilai itu (Diet Sehat); [minKkal] = hanya yang di atasnya (Non-Diet).
   Future<List<RecipeSummary>> exploreRecipes({
     String? category,
     double? maxKkal,
@@ -142,7 +129,6 @@ class RecipeRepository {
         .toList();
   }
 
-  /// Cari resep berdasarkan judul atau nama bahan (semua kata kunci harus cocok).
   Future<List<RecipeSummary>> searchRecipes(
     String query, {
     String? category,
@@ -176,7 +162,7 @@ class RecipeRepository {
           .eq('id', id)
           .single();
     } catch (_) {
-      // Kolom `takaran` belum ada (migrasi 005 belum dijalankan): tampilkan tanpa takaran.
+
       r = await _db
           .from('recipes')
           .select('$base,recipe_ingredients(ingredients(name))')
@@ -216,8 +202,6 @@ class RecipeRepository {
     );
   }
 
-  /// Rapikan teks langkah dari dataset: " n " -> " dan ", spasi setelah koma,
-  /// huruf awal kapital.
   static String _cleanStep(String raw) {
     var s = raw.trim();
     s = s.replaceAll(RegExp(r'\s+n\s+'), ' dan ');
@@ -226,8 +210,6 @@ class RecipeRepository {
     if (s.isEmpty) return s;
     return s[0].toUpperCase() + s.substring(1);
   }
-
-  // ── Bookmark ─────────────────────────────────────────────────────────────
 
   Future<void> addBookmark(int recipeId, String userId) async {
     await _db.from('bookmarks').insert({
@@ -288,20 +270,27 @@ class RecipeRepository {
     return '${t.day} ${_reviewMonths[t.month - 1]} ${t.year}';
   }
 
-  /// Membaca ulasan resep lewat view `recipe_ratings` dan nama pengguna dari `public_profiles`.
-  Future<List<RecipeReview>> fetchReviews(int recipeId) async {
-    final List rows;
+    Future<List<RecipeReview>> fetchReviews(int recipeId) async {
+    List rows;
     try {
-      rows =
-          await _db
-                  .from('recipe_ratings')
-                  .select('id,user_id,rating,created_at')
-                  .eq('recipe_id', recipeId)
-                  .order('created_at', ascending: false)
-                  .limit(50)
-              as List;
+      rows = await _db
+          .from('cook_docs')
+          .select('id,user_id,rating,note,tags,created_at')
+          .eq('recipe_id', recipeId)
+          .not('rating', 'is', null)
+          .order('created_at', ascending: false)
+          .limit(50) as List;
     } catch (_) {
-      return [];
+      try {
+        rows = await _db
+            .from('recipe_ratings')
+            .select('id,user_id,rating,created_at')
+            .eq('recipe_id', recipeId)
+            .order('created_at', ascending: false)
+            .limit(50) as List;
+      } catch (_) {
+        return [];
+      }
     }
 
     final userIds = rows
@@ -313,12 +302,10 @@ class RecipeRepository {
     final names = <String, String>{};
     if (userIds.isNotEmpty) {
       try {
-        final profs =
-            await _db
-                    .from('public_profiles')
-                    .select('user_id,full_name')
-                    .inFilter('user_id', userIds)
-                as List;
+        final profs = await _db
+            .from('profiles')
+            .select('user_id,full_name')
+            .inFilter('user_id', userIds) as List;
         for (final p in profs) {
           final m = p as Map<String, dynamic>;
           final uid = m['user_id'] as String;
@@ -327,7 +314,37 @@ class RecipeRepository {
             names[uid] = name.trim();
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        try {
+          final profs = await _db
+              .from('public_profiles')
+              .select('user_id,full_name')
+              .inFilter('user_id', userIds) as List;
+          for (final p in profs) {
+            final m = p as Map<String, dynamic>;
+            final uid = m['user_id'] as String;
+            final name = m['full_name'] as String?;
+            if (name != null && name.trim().isNotEmpty) {
+              names[uid] = name.trim();
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    final currentUser = _db.auth.currentUser;
+    if (currentUser != null) {
+      final meta = currentUser.userMetadata;
+      final currentName = (meta?['full_name'] as String?)?.trim() ??
+          (meta?['username'] as String?)?.trim() ??
+          (currentUser.email != null && currentUser.email!.contains('@')
+              ? currentUser.email!.split('@').first
+              : null);
+      if (currentName != null && currentName.isNotEmpty) {
+        if (!names.containsKey(currentUser.id) || names[currentUser.id]!.isEmpty) {
+          names[currentUser.id] = currentName;
+        }
+      }
     }
 
     return rows.map((e) {
@@ -336,13 +353,18 @@ class RecipeRepository {
       final date = m['created_at'] != null
           ? DateTime.tryParse(m['created_at'].toString())?.toLocal()
           : null;
+      final note = (m['note'] as String?)?.trim();
+      final rawTags = m['tags'];
+      final tags = rawTags is List
+          ? rawTags.map((t) => t.toString()).where((t) => t.isNotEmpty).toList()
+          : <String>[];
 
       return RecipeReview(
         userName: (uid != null ? names[uid] : null) ?? 'Pengguna SmartCook',
         rating: (m['rating'] as num?)?.toDouble() ?? 5.0,
-        comment: '',
+        comment: note ?? '',
         date: date != null ? _formatReviewDate(date) : 'Hari ini',
-        tags: const [],
+        tags: tags,
         photoUrl: null,
         userId: uid,
         docId: m['id']?.toString(),
@@ -350,7 +372,26 @@ class RecipeRepository {
     }).toList();
   }
 
+  Future<void> updateReview({
+    required String docId,
+    required String userId,
+    required double rating,
+    String? comment,
+    List<String> tags = const [],
+  }) async {
+    await _db
+        .from('cook_docs')
+        .update({
+          'rating': rating,
+          'note': (comment == null || comment.isEmpty) ? null : comment,
+          'tags': tags,
+        })
+        .eq('id', docId)
+        .eq('user_id', userId);
+  }
+
   Future<void> deleteReview(String docId, String userId) async {
     await _db.from('cook_docs').delete().eq('id', docId).eq('user_id', userId);
+    await CookDocService.instance.removeCookDoc(docId);
   }
 }

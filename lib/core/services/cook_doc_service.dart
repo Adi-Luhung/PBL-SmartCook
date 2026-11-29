@@ -24,22 +24,14 @@ class CookDocItem {
   final String? id;
   final String name;
   final String time;
-
-  /// Foto lokal (di dokumen aplikasi atau baru dipilih dari galeri/kamera).
   final String? photoPath;
-
-  /// URL foto cadangan (jika ada); null jika hanya lokal.
   final String? imageUrl;
   final double rating;
   final List<String> tags;
   final String notes;
-
-  /// Resep database yang dimasak; null untuk foto lepas.
   final int? recipeId;
 }
 
-/// Jurnal dapur: daftar dokumentasi masak. Metadata disimpan di tabel `cook_docs`
-/// Supabase, sedangkan file foto disimpan secara lokal di perangkat pengguna.
 class CookDocService extends ChangeNotifier {
   CookDocService._();
   static final CookDocService instance = CookDocService._();
@@ -107,7 +99,6 @@ class CookDocService extends ChangeNotifier {
     await prefs.setString(_mapKey(userId), jsonEncode(map));
   }
 
-  /// Muat jurnal pengguna dari Supabase dan gabungkan dengan foto lokal di perangkat.
   Future<void> loadFromServer() async {
     final uid = _userId;
     if (uid == null) return;
@@ -134,18 +125,14 @@ class CookDocService extends ChangeNotifier {
           }),
         );
       notifyListeners();
-    } catch (_) {
-      // Biarkan daftar apa adanya; dimuat ulang saat aplikasi dibuka lagi.
-    }
+    } catch (_) {}
   }
 
-  /// Bersihkan jurnal akun yang baru keluar.
   void clear() {
     _items.clear();
     notifyListeners();
   }
 
-  /// Tambah dokumentasi: simpan metadata ke database dan salin foto ke penyimpanan lokal perangkat.
   Future<bool> addCookDoc(CookDocItem item) async {
     final uid = _userId;
     if (uid == null) {
@@ -194,6 +181,40 @@ class CookDocService extends ChangeNotifier {
       _items.insert(0, item);
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<void> removeCookDoc(String docId) async {
+    _items.removeWhere((e) => e.id == docId);
+    notifyListeners();
+    final uid = _userId;
+    if (uid != null) {
+      try {
+        await _repo.deleteCookDoc(docId, uid);
+      } catch (_) {
+        try {
+          await Supabase.instance.client
+              .from('cook_docs')
+              .delete()
+              .eq('id', docId)
+              .eq('user_id', uid);
+        } catch (_) {}
+      }
+      try {
+        final photoMap = await _loadPhotoMap(uid);
+        if (photoMap.containsKey(docId)) {
+          final localPath = photoMap.remove(docId);
+          if (localPath != null) {
+            final f = File(localPath);
+            if (f.existsSync()) {
+              try {
+                f.deleteSync();
+              } catch (_) {}
+            }
+          }
+          await _savePhotoMap(uid, photoMap);
+        }
+      } catch (_) {}
     }
   }
 }
