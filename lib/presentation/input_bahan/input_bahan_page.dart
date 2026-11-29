@@ -5,6 +5,8 @@ import '../../core/services/ingredient_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/text_utils.dart';
+import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/confirm_search_dialog.dart';
@@ -14,172 +16,30 @@ class _IngredientItem {
     required this.name,
     required this.assetPath,
     required this.icon,
-    this.isDiet = true,
     this.imageUrl,
   });
 
   final String name;
   final String assetPath;
   final IconData icon;
-  final bool isDiet;
   final String? imageUrl;
 }
 
-class _CategoryGroup {
-  const _CategoryGroup({
-    required this.title,
-    required this.indicatorColor,
-    required this.items,
-  });
-
-  final String title;
-  final Color indicatorColor;
-  final List<_IngredientItem> items;
-}
-
-const _allCategories = [
-  _CategoryGroup(
-    title: 'Protein & Lauk',
-    indicatorColor: Color(0xFFF59E0B),
-    items: [
-      _IngredientItem(
-        name: 'Telur Ayam',
-        assetPath: 'assets/images/ingredients/telur_ayam.jpg',
-        icon: Icons.egg_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Tahu Putih',
-        assetPath: 'assets/images/ingredients/tahu_putih.jpg',
-        icon: Icons.lunch_dining_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Tempe',
-        assetPath: 'assets/images/ingredients/tempe.jpg',
-        icon: Icons.breakfast_dining_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Daging Ayam',
-        assetPath: 'assets/images/ingredients/daging_ayam.jpg',
-        icon: Icons.set_meal_outlined,
-        isDiet: true,
-      ),
-    ],
-  ),
-  _CategoryGroup(
-    title: 'Sayuran Segar',
-    indicatorColor: Color(0xFF14B8A6),
-    items: [
-      _IngredientItem(
-        name: 'Kangkung',
-        assetPath: 'assets/images/ingredients/kangkung.jpg',
-        icon: Icons.eco_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Bayam Hijau',
-        assetPath: 'assets/images/ingredients/bayam.jpg',
-        icon: Icons.eco_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Wortel',
-        assetPath: 'assets/images/ingredients/wortel.jpg',
-        icon: Icons.spa_outlined,
-        isDiet: true,
-      ),
-      _IngredientItem(
-        name: 'Tomat',
-        assetPath: 'assets/images/ingredients/tomat.jpg',
-        icon: Icons.circle_outlined,
-        isDiet: true,
-      ),
-    ],
-  ),
-  _CategoryGroup(
-    title: 'Bumbu Dapur',
-    indicatorColor: Color(0xFF10B981),
-    items: [
-      _IngredientItem(
-        name: 'Bawang Merah',
-        assetPath: 'assets/images/ingredients/bawang_merah.jpg',
-        icon: Icons.circle_outlined,
-        isDiet: false,
-      ),
-      _IngredientItem(
-        name: 'Cabai Rawit',
-        assetPath: 'assets/images/ingredients/cabai_rawit.jpg',
-        icon: Icons.local_fire_department_outlined,
-        isDiet: false,
-      ),
-      _IngredientItem(
-        name: 'Bawang Putih',
-        assetPath: 'assets/images/ingredients/bawang_putih.jpg',
-        icon: Icons.circle_outlined,
-        isDiet: false,
-      ),
-      _IngredientItem(
-        name: 'Garam & Merica',
-        assetPath: 'assets/images/ingredients/garam_merica.jpg',
-        icon: Icons.grain_outlined,
-        isDiet: false,
-      ),
-    ],
-  ),
+const List<String> _categoryNames = [
+  'Protein dan Lauk',
+  'Sayuran Segar',
+  'Bumbu Dapur',
+  'Karbohidrat',
 ];
 
-// ── Katalog dari database ───────────────────────────────────────────────────
-
-const _categoryOrder = [
-  'Protein & Lauk',
-  'Sayuran',
-  'Bumbu & Rempah',
-  'Saus & Penyedap',
-  'Karbohidrat & Tepung',
-  'Susu & Olahan',
-  'Kacang, Biji & Kelapa',
-  'Buah',
-  'Minyak & Lemak',
-  'Bahan Dasar',
-  'Lainnya',
-];
-
-const _categoryColors = <String, Color>{
-  'Protein & Lauk': Color(0xFFF59E0B),
-  'Sayuran': Color(0xFF14B8A6),
-  'Bumbu & Rempah': Color(0xFF10B981),
-  'Saus & Penyedap': Color(0xFFEF4444),
-  'Karbohidrat & Tepung': Color(0xFFA855F7),
-  'Susu & Olahan': Color(0xFF3B82F6),
-  'Kacang, Biji & Kelapa': Color(0xFF92400E),
-  'Buah': Color(0xFFF97316),
-  'Minyak & Lemak': Color(0xFFEAB308),
-  'Bahan Dasar': Color(0xFF64748B),
-  'Lainnya': Color(0xFF94A3B8),
+const Map<String, IconData> _categoryIcons = {
+  'Protein dan Lauk': Icons.set_meal_outlined,
+  'Sayuran Segar': Icons.eco_outlined,
+  'Bumbu Dapur': Icons.spa_outlined,
+  'Karbohidrat': Icons.rice_bowl_outlined,
 };
 
-const _categoryIcons = <String, IconData>{
-  'Protein & Lauk': Icons.set_meal_outlined,
-  'Sayuran': Icons.eco_outlined,
-  'Bumbu & Rempah': Icons.spa_outlined,
-  'Saus & Penyedap': Icons.water_drop_outlined,
-  'Karbohidrat & Tepung': Icons.rice_bowl_outlined,
-  'Susu & Olahan': Icons.local_drink_outlined,
-  'Kacang, Biji & Kelapa': Icons.grain_outlined,
-  'Buah': Icons.local_grocery_store_outlined,
-  'Minyak & Lemak': Icons.opacity,
-  'Bahan Dasar': Icons.kitchen_outlined,
-  'Lainnya': Icons.restaurant_outlined,
-};
-
-/// Kategori yang dianggap "Diet Sehat" untuk filter tab (pola yang sama dengan
-/// desain awal: protein & sayur ya, bumbu/saus tidak).
-const _dietCategories = {'Protein & Lauk', 'Sayuran', 'Buah'};
-
-/// Foto bahan yang sudah ada di assets (nama baku di database -> berkas).
-const _knownAssets = <String, String>{
+const Map<String, String> _knownAssets = {
   'telur': 'telur_ayam.jpg',
   'tahu': 'tahu_putih.jpg',
   'tempe': 'tempe.jpg',
@@ -193,47 +53,223 @@ const _knownAssets = <String, String>{
   'tomat': 'tomat.jpg',
 };
 
-List<_CategoryGroup> _groupsFrom(List<CatalogIngredient> catalog) {
-  final byCategory = <String, List<_IngredientItem>>{};
-  for (final i in catalog) {
-    final asset = _knownAssets[i.name];
-    byCategory
-        .putIfAbsent(i.category, () => [])
-        .add(
-          _IngredientItem(
-            name: titleCase(i.name),
-            assetPath:
-                'assets/images/ingredients/${asset ?? '${i.name.replaceAll(' ', '_')}.jpg'}',
-            icon: _categoryIcons[i.category] ?? Icons.restaurant_outlined,
-            isDiet: _dietCategories.contains(i.category),
-            imageUrl: i.imageUrl,
-          ),
-        );
+const Map<String, List<_IngredientItem>> _fallbackIngredientsByCategory = {
+  'Protein dan Lauk': [
+    _IngredientItem(
+      name: 'Telur Ayam',
+      assetPath: 'assets/images/ingredients/telur_ayam.jpg',
+      icon: Icons.egg_outlined,
+    ),
+    _IngredientItem(
+      name: 'Tahu Putih',
+      assetPath: 'assets/images/ingredients/tahu_putih.jpg',
+      icon: Icons.lunch_dining_outlined,
+    ),
+    _IngredientItem(
+      name: 'Tempe',
+      assetPath: 'assets/images/ingredients/tempe.jpg',
+      icon: Icons.breakfast_dining_outlined,
+    ),
+    _IngredientItem(
+      name: 'Daging Ayam',
+      assetPath: 'assets/images/ingredients/daging_ayam.jpg',
+      icon: Icons.set_meal_outlined,
+    ),
+    _IngredientItem(
+      name: 'Daging Sapi',
+      assetPath: 'assets/images/ingredients/daging_sapi.jpg',
+      icon: Icons.kebab_dining_outlined,
+    ),
+    _IngredientItem(
+      name: 'Ikan',
+      assetPath: 'assets/images/ingredients/ikan.jpg',
+      icon: Icons.set_meal_outlined,
+    ),
+    _IngredientItem(
+      name: 'Udang',
+      assetPath: 'assets/images/ingredients/udang.jpg',
+      icon: Icons.set_meal_outlined,
+    ),
+  ],
+  'Sayuran Segar': [
+    _IngredientItem(
+      name: 'Kangkung',
+      assetPath: 'assets/images/ingredients/kangkung.jpg',
+      icon: Icons.eco_outlined,
+    ),
+    _IngredientItem(
+      name: 'Bayam Hijau',
+      assetPath: 'assets/images/ingredients/bayam.jpg',
+      icon: Icons.eco_outlined,
+    ),
+    _IngredientItem(
+      name: 'Wortel',
+      assetPath: 'assets/images/ingredients/wortel.jpg',
+      icon: Icons.spa_outlined,
+    ),
+    _IngredientItem(
+      name: 'Tomat',
+      assetPath: 'assets/images/ingredients/tomat.jpg',
+      icon: Icons.circle_outlined,
+    ),
+    _IngredientItem(
+      name: 'Brokoli',
+      assetPath: 'assets/images/ingredients/brokoli.jpg',
+      icon: Icons.eco_outlined,
+    ),
+    _IngredientItem(
+      name: 'Kubis',
+      assetPath: 'assets/images/ingredients/kubis.jpg',
+      icon: Icons.eco_outlined,
+    ),
+  ],
+  'Bumbu Dapur': [
+    _IngredientItem(
+      name: 'Bawang Merah',
+      assetPath: 'assets/images/ingredients/bawang_merah.jpg',
+      icon: Icons.circle_outlined,
+    ),
+    _IngredientItem(
+      name: 'Cabai Rawit',
+      assetPath: 'assets/images/ingredients/cabai_rawit.jpg',
+      icon: Icons.local_fire_department_outlined,
+    ),
+    _IngredientItem(
+      name: 'Bawang Putih',
+      assetPath: 'assets/images/ingredients/bawang_putih.jpg',
+      icon: Icons.circle_outlined,
+    ),
+    _IngredientItem(
+      name: 'Garam & Merica',
+      assetPath: 'assets/images/ingredients/garam_merica.jpg',
+      icon: Icons.grain_outlined,
+    ),
+    _IngredientItem(
+      name: 'Kunyit',
+      assetPath: 'assets/images/ingredients/kunyit.jpg',
+      icon: Icons.spa_outlined,
+    ),
+    _IngredientItem(
+      name: 'Jahe',
+      assetPath: 'assets/images/ingredients/jahe.jpg',
+      icon: Icons.spa_outlined,
+    ),
+  ],
+  'Karbohidrat': [
+    _IngredientItem(
+      name: 'Beras / Nasi',
+      assetPath: 'assets/images/ingredients/beras.jpg',
+      icon: Icons.rice_bowl_outlined,
+    ),
+    _IngredientItem(
+      name: 'Kentang',
+      assetPath: 'assets/images/ingredients/kentang.jpg',
+      icon: Icons.circle_outlined,
+    ),
+    _IngredientItem(
+      name: 'Jagung',
+      assetPath: 'assets/images/ingredients/jagung.jpg',
+      icon: Icons.grain_outlined,
+    ),
+    _IngredientItem(
+      name: 'Mie',
+      assetPath: 'assets/images/ingredients/mie.jpg',
+      icon: Icons.ramen_dining_outlined,
+    ),
+    _IngredientItem(
+      name: 'Ubi',
+      assetPath: 'assets/images/ingredients/ubi.jpg',
+      icon: Icons.spa_outlined,
+    ),
+    _IngredientItem(
+      name: 'Roti',
+      assetPath: 'assets/images/ingredients/roti.jpg',
+      icon: Icons.bakery_dining_outlined,
+    ),
+  ],
+};
+
+String _normalizeCategory(String category) {
+  final lower = category.toLowerCase();
+  if (lower.contains('protein') ||
+      lower.contains('lauk') ||
+      lower.contains('daging') ||
+      lower.contains('ikan') ||
+      lower.contains('ayam') ||
+      lower.contains('telur')) {
+    return 'Protein dan Lauk';
   }
-  final titles = [
-    ..._categoryOrder.where(byCategory.containsKey),
-    ...byCategory.keys.where((k) => !_categoryOrder.contains(k)),
-  ];
-  return [
-    for (final t in titles)
-      _CategoryGroup(
-        title: t,
-        indicatorColor: _categoryColors[t] ?? const Color(0xFF94A3B8),
-        items: byCategory[t]!, // sudah terurut populer dulu dari query
-      ),
-  ];
+  if (lower.contains('sayur') || lower.contains('buah')) {
+    return 'Sayuran Segar';
+  }
+  if (lower.contains('bumbu') ||
+      lower.contains('rempah') ||
+      lower.contains('saus') ||
+      lower.contains('penyedap') ||
+      lower.contains('minyak') ||
+      lower.contains('dasar')) {
+    return 'Bumbu Dapur';
+  }
+  if (lower.contains('karbo') ||
+      lower.contains('tepung') ||
+      lower.contains('beras') ||
+      lower.contains('nasi') ||
+      lower.contains('mie') ||
+      lower.contains('kentang') ||
+      lower.contains('ubi')) {
+    return 'Karbohidrat';
+  }
+  return 'Bumbu Dapur';
 }
 
-/// Halaman Input Bahan Makanan & Masakan sesuai desain mockup Figma/SmartCook.
+Map<String, List<_IngredientItem>> _mapCatalogToCategories(
+  List<CatalogIngredient> catalog,
+) {
+  final Map<String, List<_IngredientItem>> result = {
+    'Protein dan Lauk': [],
+    'Sayuran Segar': [],
+    'Bumbu Dapur': [],
+    'Karbohidrat': [],
+  };
+
+  for (final item in catalog) {
+    final targetCategory = _normalizeCategory(item.category);
+    final asset = _knownAssets[item.name];
+    result[targetCategory]?.add(
+      _IngredientItem(
+        name: titleCase(item.name),
+        assetPath:
+            'assets/images/ingredients/${asset ?? '${item.name.replaceAll(' ', '_')}.jpg'}',
+        icon: _categoryIcons[targetCategory] ?? Icons.restaurant_outlined,
+        imageUrl: item.imageUrl,
+      ),
+    );
+  }
+
+  for (final category in _categoryNames) {
+    if (result[category] == null || result[category]!.isEmpty) {
+      result[category] = _fallbackIngredientsByCategory[category] ?? [];
+    }
+  }
+
+  return result;
+}
+
 class InputBahanPage extends ConsumerStatefulWidget {
   const InputBahanPage({
     super.key,
     this.onSearchRecipes,
     this.onSearchRecipesWithIngredients,
+    this.onBottomNavTap,
+    this.onProfileTap,
+    this.showBottomNav = false,
   });
 
   final VoidCallback? onSearchRecipes;
   final ValueChanged<List<String>>? onSearchRecipesWithIngredients;
+  final ValueChanged<int>? onBottomNavTap;
+  final VoidCallback? onProfileTap;
+  final bool showBottomNav;
 
   @override
   ConsumerState<InputBahanPage> createState() => _InputBahanPageState();
@@ -243,14 +279,9 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _selected = {};
   bool _searching = false;
-
-  // State untuk filter dan expand/collapse
-  int _activeDietTab = 0; // 0 = Semua, 1 = Diet Sehat
-  String _activeCategoryFilter = 'Semua Kategori';
+  String _activeCategory = 'Protein dan Lauk';
   String _searchQuery = '';
-
-  bool _isBahanTerpilihExpanded = true;
-  final Map<String, bool> _expandedCategories = {'Protein & Lauk': true};
+  bool _isSelectedIngredientsExpanded = true;
 
   @override
   void initState() {
@@ -295,20 +326,18 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     });
   }
 
-  void _snack(String message, {bool error = false}) {
+  void _showNotification(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: error ? AppColors.danger : AppColors.primary,
+          backgroundColor: isError ? AppColors.danger : AppColors.primary,
           duration: const Duration(seconds: 2),
         ),
       );
   }
 
-  /// Enter di kolom pencarian: cocokkan teks (termasuk sinonim/typo) ke bahan
-  /// baku di database, lalu tambahkan sebagai bahan terpilih.
   Future<void> _addTyped() async {
     final text = _searchController.text.trim();
     if (text.isEmpty) return;
@@ -316,7 +345,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       final hit = await ref.read(recipeRepositoryProvider).findIngredient(text);
       if (!mounted) return;
       if (hit == null) {
-        _snack('Bahan "$text" tidak dikenali.', error: true);
+        _showNotification('Bahan "$text" tidak dikenali.', isError: true);
         return;
       }
       final name = titleCase(hit.name);
@@ -325,17 +354,17 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         IngredientService.instance.setSelectedIngredients(_selected.toList());
       });
       _searchController.clear();
-      _snack('Ditambahkan: $name');
+      _showNotification('Ditambahkan: $name');
     } catch (_) {
-      if (mounted) _snack('Gagal mencari bahan. Periksa koneksi.', error: true);
+      if (mounted) {
+        _showNotification('Gagal mencari bahan. Periksa koneksi.', isError: true);
+      }
     }
   }
 
-  /// Tombol "Cari Resep": ubah nama bahan jadi ID, simpan ke provider,
-  /// lalu pindah ke tab Rekomendasi.
   Future<void> _search() async {
     if (_selected.isEmpty) {
-      _snack('Pilih minimal satu bahan dulu.', error: true);
+      _showNotification('Pilih minimal satu bahan dulu.', isError: true);
       return;
     }
     setState(() => _searching = true);
@@ -346,135 +375,118 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           .resolveIngredients(names);
       if (!mounted) return;
       if (hits.isEmpty) {
-        _snack('Bahan yang dipilih belum dikenali.', error: true);
+        _showNotification('Bahan yang dipilih belum dikenali.', isError: true);
         return;
       }
-      ref
-          .read(searchQueryProvider.notifier)
-          .set(
-            SearchQuery(
-              names: names,
-              ids: hits.map((h) => h.id).toList(),
-              canonical: hits.map((h) => h.name).toList(),
-            ),
-          );
+      ref.read(searchQueryProvider.notifier).set(
+        SearchQuery(
+          names: names,
+          ids: hits.map((h) => h.id).toList(),
+          canonical: hits.map((h) => h.name).toList(),
+        ),
+      );
       if (widget.onSearchRecipesWithIngredients != null) {
         widget.onSearchRecipesWithIngredients!(names);
       } else {
         widget.onSearchRecipes?.call();
       }
     } catch (_) {
-      if (mounted) _snack('Gagal mencari resep. Periksa koneksi.', error: true);
+      if (mounted) {
+        _showNotification('Gagal mencari resep. Periksa koneksi.', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _searching = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Filter kategori berdasarkan filter tab horizontal
-    final catalog = ref.watch(ingredientCatalogProvider);
-    // Daftar bahan dari database; kalau gagal dimuat, pakai daftar bawaan.
-    final List<_CategoryGroup> allCategories = catalog.when(
-      data: _groupsFrom,
-      loading: () => const <_CategoryGroup>[],
-      error: (_, __) => _allCategories,
+  void _showSearchConfirmation() {
+    if (_selected.isEmpty) {
+      _showNotification('Pilih minimal satu bahan dulu.', isError: true);
+      return;
+    }
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => ConfirmSearchDialog(
+        selectedCount: _selected.length,
+        onConfirmSearch: _search,
+        onAddMore: () {},
+      ),
     );
+  }
 
-    final displayedCategories = allCategories.where((category) {
-      if (_activeCategoryFilter != 'Semua Kategori' &&
-          category.title != _activeCategoryFilter) {
-        return false;
-      }
-      return true;
-    }).toList();
+  void _openProfile() {
+    if (widget.onProfileTap != null) {
+      widget.onProfileTap!();
+    }
+  }
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                children: [
-                  // 1. Header (Logo SmartCook di kanan atas)
-                  _buildHeader(),
-                  const SizedBox(height: 16),
-
-                  // 2. Search Field
-                  _buildSearchBar(),
-                  const SizedBox(height: 14),
-
-                  // 3. Filter Pills (Semua vs Diet Sehat)
-                  _buildDietFilterPills(),
-                  const SizedBox(height: 16),
-
-                  // 4. Kartu Bahan Terpilih
-                  if (_selected.isNotEmpty) ...[
-                    _buildBahanTerpilihCard(),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // 5. Category Filter Chips (Horizontal)
-                  _buildCategoryFilterRow(
-                    allCategories.map((c) => c.title).toList(),
-                  ),
-                  const SizedBox(height: 16),
-
-                  if (catalog.isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-
-                  // 6. Accordion per Kategori
-                  ...displayedCategories.map(
-                    (category) => _buildCategorySection(category),
-                  ),
-
-                  const SizedBox(height: 16),
-                ],
-              ),
+  Widget _buildTopBar() {
+    return Container(
+      color: Colors.white,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
             ),
-
-            // 7. Tombol Bottom CTA "Cari Resep"
-            _buildBottomCta(),
-          ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'Smart',
+                      style: TextStyle(color: Color(0xFF0F172A)),
+                    ),
+                    TextSpan(
+                      text: 'Cook',
+                      style: TextStyle(color: Color(0xFF084E38)),
+                    ),
+                  ],
+                ),
+              ),
+              InkWell(
+                onTap: _openProfile,
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// Header dengan Title & Logo SmartCook di kanan
   Widget _buildHeader() {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const Expanded(
-              child: Text(
-                'Bahan dan Masakan',
-                style: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF111827),
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ),
-            _buildSmartCookLogo(),
-          ],
+        Text(
+          'Bahan dan Masakan',
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF111827),
+            letterSpacing: -0.3,
+          ),
         ),
-        const SizedBox(height: 4),
-        const Text(
+        SizedBox(height: 4),
+        Text(
           'Pilih bahan makanan yang tersedia, kami temukan resep lezat untukmu.',
           style: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
@@ -487,30 +499,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  /// Logo SmartCook teks "SmartCook" dengan warna kontras
-  Widget _buildSmartCookLogo() {
-    return RichText(
-      text: const TextSpan(
-        style: TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
-        ),
-        children: [
-          TextSpan(
-            text: 'Smart',
-            style: TextStyle(color: Color(0xFF111827)),
-          ),
-          TextSpan(
-            text: 'Cook',
-            style: TextStyle(color: Color(0xFF0C6B4E)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Search Bar dengan rounded corners dan icon search
   Widget _buildSearchBar() {
     return Container(
       decoration: BoxDecoration(
@@ -528,7 +516,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           color: Color(0xFF1F2937),
         ),
         decoration: InputDecoration(
-          hintText: 'Ketik nama bahan lalu Enter (misal: telur, tahu)',
+          hintText: 'Ketik nama bahan anda, misalnya telur',
           hintStyle: const TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             fontSize: 13.5,
@@ -559,79 +547,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  /// Segmented Control Pills: "Semua" vs "Diet Sehat"
-  Widget _buildDietFilterPills() {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildDietPillItem(
-              label: 'Semua',
-              isSelected: _activeDietTab == 0,
-              onTap: () => setState(() => _activeDietTab = 0),
-            ),
-          ),
-          Expanded(
-            child: _buildDietPillItem(
-              label: 'Diet Sehat',
-              isSelected: _activeDietTab == 1,
-              onTap: () => setState(() => _activeDietTab = 1),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDietPillItem({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          border: isSelected
-              ? Border.all(color: const Color(0xFFE2E8F0), width: 1)
-              : null,
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13.5,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected
-                ? const Color(0xFF0E6E4E)
-                : const Color(0xFF64748B),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Kartu Bahan Terpilih yang bisa di-expand/collapse
-  Widget _buildBahanTerpilihCard() {
+  Widget _buildSelectedIngredientsCard() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -641,10 +557,10 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Card
           InkWell(
             onTap: () => setState(
-              () => _isBahanTerpilihExpanded = !_isBahanTerpilihExpanded,
+              () => _isSelectedIngredientsExpanded =
+                  !_isSelectedIngredientsExpanded,
             ),
             borderRadius: BorderRadius.circular(16),
             child: Padding(
@@ -683,7 +599,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   ),
                   const Spacer(),
                   Icon(
-                    _isBahanTerpilihExpanded
+                    _isSelectedIngredientsExpanded
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     color: const Color(0xFF6B7280),
@@ -693,9 +609,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
               ),
             ),
           ),
-
-          // Konten Body saat expanded
-          if (_isBahanTerpilihExpanded) ...[
+          if (_isSelectedIngredientsExpanded) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Wrap(
@@ -745,8 +659,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
               ),
             ),
             const SizedBox(height: 14),
-
-            // Footer: Info jumlah & Hapus Semua
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
               child: Row(
@@ -793,19 +705,20 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  /// Kategori Filter Chips Horizontal ("Semua Kategori", "Protein & Lauk", dsb.)
-  Widget _buildCategoryFilterRow(List<String> titles) {
-    final categories = ['Semua Kategori', ...titles];
-
+  Widget _buildCategoryFilterRow() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: categories.map((cat) {
-          final isSelected = _activeCategoryFilter == cat;
+        children: _categoryNames.map((category) {
+          final isSelected = _activeCategory == category;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: InkWell(
-              onTap: () => setState(() => _activeCategoryFilter = cat),
+              onTap: () {
+                setState(() {
+                  _activeCategory = category;
+                });
+              },
               borderRadius: BorderRadius.circular(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -820,7 +733,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       : Border.all(color: const Color(0xFFE5E7EB)),
                 ),
                 child: Text(
-                  cat,
+                  category,
                   style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
                     fontSize: 13,
@@ -836,127 +749,46 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  /// Bagian Accordion tiap Kategori (Protein & Lauk, Sayuran Segar, Bumbu Dapur)
-  Widget _buildCategorySection(_CategoryGroup category) {
-    // Filter bahan jika pencarian aktif atau tab Diet Sehat aktif
-    final filteredItems = category.items.where((item) {
-      if (_searchQuery.isNotEmpty &&
-          !item.name.toLowerCase().contains(_searchQuery)) {
-        return false;
-      }
-      if (_activeDietTab == 1 && !item.isDiet) {
-        return false;
-      }
-      return true;
-    }).toList();
-
-    if (filteredItems.isEmpty && _searchQuery.isNotEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // Saat mencari, semua kategori yang punya hasil otomatis terbuka.
-    final isExpanded =
-        _searchQuery.isNotEmpty ||
-        (_expandedCategories[category.title] ?? false);
-    final selectedInCat = category.items
-        .where((item) => _selected.contains(item.name))
-        .length;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Accordion Kategori
-          InkWell(
-            onTap: () {
-              setState(() {
-                _expandedCategories[category.title] = !isExpanded;
-              });
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  // Dot Indikator berwarna
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: category.indicatorColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Judul Kategori
-                  Text(
-                    category.title,
-                    style: const TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Badge jumlah bahan / dipilih
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selectedInCat > 0
-                          ? const Color(0xFFD1FAE5)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      selectedInCat > 0
-                          ? '$selectedInCat dipilih'
-                          : '${category.items.length} bahan',
-                      style: TextStyle(
-                        fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: selectedInCat > 0
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: const Color(0xFF6B7280),
-                    size: 22,
-                  ),
-                ],
+  Widget _buildEmptyState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 36),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.search_off_rounded,
+              size: 48,
+              color: Color(0xFF9CA3AF),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Bahan tidak ditemukan',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF374151),
               ),
             ),
-          ),
-
-          // Grid Card Bahan saat Expanded
-          if (isExpanded) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: _buildIngredientsGrid(filteredItems),
+            const SizedBox(height: 4),
+            Text(
+              _searchQuery.isNotEmpty
+                  ? 'Coba kata kunci lain atau tekan Enter untuk menambah.'
+                  : 'Tidak ada bahan dalam kategori ini.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                color: Color(0xFF6B7280),
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
 
-  /// Grid 2 kolom kartu bahan makanan
   Widget _buildIngredientsGrid(List<_IngredientItem> items) {
     final rows = <Widget>[];
     for (int i = 0; i < items.length; i += 2) {
@@ -984,7 +816,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     return Column(children: rows);
   }
 
-  /// Kartu Bahan Makanan sesuai persis dengan mockup
   Widget _buildIngredientCard(_IngredientItem item) {
     final isSelected = _selected.contains(item.name);
 
@@ -1014,7 +845,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Bagian Foto Bahan + Checkbox di pojok kanan atas
               Stack(
                 children: [
                   SizedBox(
@@ -1058,8 +888,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                             },
                           ),
                   ),
-
-                  // Checkmark / Indicator di pojok kanan atas
                   Positioned(
                     top: 8,
                     right: 8,
@@ -1092,8 +920,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   ),
                 ],
               ),
-
-              // Bagian Label Nama Bahan
               Container(
                 color: Colors.white,
                 padding: const EdgeInsets.symmetric(
@@ -1119,24 +945,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  void _showSearchConfirmation() {
-    if (_selected.isEmpty) {
-      _snack('Pilih minimal satu bahan dulu.', error: true);
-      return;
-    }
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (dialogCtx) => ConfirmSearchDialog(
-        onConfirmSearch: _search,
-        onAddMore: () {
-          // Tutup dialog dan biarkan pengguna lanjut memilih/menambah bahan
-        },
-      ),
-    );
-  }
-
-  /// Tombol Bottom CTA "Cari Resep"
   Widget _buildBottomCta() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -1183,6 +991,75 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                 ),
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = ref.watch(ingredientCatalogProvider);
+    final Map<String, List<_IngredientItem>> categoryMap = catalog.when(
+      data: _mapCatalogToCategories,
+      loading: () => _fallbackIngredientsByCategory,
+      error: (_, __) => _fallbackIngredientsByCategory,
+    );
+
+    final currentItems = categoryMap[_activeCategory] ?? [];
+    final displayedItems = currentItems.where((item) {
+      if (_searchQuery.isNotEmpty &&
+          !item.name.toLowerCase().contains(_searchQuery)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FC),
+      body: Column(
+        children: [
+          _buildTopBar(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                children: [
+                  _buildHeader(),
+                  const SizedBox(height: 16),
+                  _buildSearchBar(),
+                  const SizedBox(height: 16),
+                  if (_selected.isNotEmpty) ...[
+                    _buildSelectedIngredientsCard(),
+                    const SizedBox(height: 16),
+                  ],
+                  _buildCategoryFilterRow(),
+                  const SizedBox(height: 16),
+                  if (catalog.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (displayedItems.isEmpty)
+                    _buildEmptyState()
+                  else
+                    _buildIngredientsGrid(displayedItems),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+            _buildBottomCta(),
+          ],
+        ),
+      bottomNavigationBar: widget.showBottomNav
+          ? AppBottomNav(
+              currentIndex: 2,
+              onTap: (index) {
+                if (widget.onBottomNavTap != null) {
+                  widget.onBottomNavTap!(index);
+                }
+              },
+            )
+          : null,
     );
   }
 }
