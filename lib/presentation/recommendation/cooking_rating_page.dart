@@ -11,8 +11,8 @@ import '../../core/widgets/profile_avatar.dart';
 import '../auth/auth_page.dart';
 import '../profile/profile_page.dart';
 
-class RatingHasilMasakanPage extends StatefulWidget {
-  const RatingHasilMasakanPage({
+class CookingRatingPage extends StatefulWidget {
+  const CookingRatingPage({
     super.key,
     required this.title,
     this.isDiet = false,
@@ -43,10 +43,10 @@ class RatingHasilMasakanPage extends StatefulWidget {
   final List<String>? initialTags;
 
   @override
-  State<RatingHasilMasakanPage> createState() => _RatingHasilMasakanPageState();
+  State<CookingRatingPage> createState() => _CookingRatingPageState();
 }
 
-class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
+class _CookingRatingPageState extends State<CookingRatingPage> {
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _notesController = TextEditingController();
 
@@ -461,6 +461,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
       }
     } catch (_) {}
 
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 

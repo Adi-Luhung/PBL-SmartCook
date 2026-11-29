@@ -12,8 +12,8 @@ import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_review_card.dart';
-import '../recipe/semua_ulasan_page.dart';
-import 'rating_hasil_masakan_page.dart';
+import '../recipe/recipe_reviews_page.dart';
+import 'cooking_rating_page.dart';
 
 class DetailPanduanMasakPage extends ConsumerStatefulWidget {
   const DetailPanduanMasakPage({
@@ -734,18 +734,15 @@ class _DetailPanduanMasakPageState
             ? ((widget.calories * 100) / weight).round()
             : null);
 
-    final String calVal;
     final String protVal;
     final String karboVal;
     final String lemakVal;
 
     if (portions <= 1 || _showPerPortionNutrition) {
-      calVal = '${widget.calories}';
       protVal = '${widget.proteinGrams}';
       karboVal = '${widget.carbsGrams}';
       lemakVal = '${widget.fatGrams}';
     } else {
-      calVal = _n((widget.calories * portions).toDouble());
       protVal = _n((widget.proteinGrams * portions).toDouble());
       karboVal = _n((widget.carbsGrams * portions).toDouble());
       lemakVal = _n((widget.fatGrams * portions).toDouble());
@@ -1508,7 +1505,7 @@ class _DetailPanduanMasakPageState
                   Navigator.pop(sheetCtx);
                   final res = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => RatingHasilMasakanPage(
+                      builder: (_) => CookingRatingPage(
                         title: widget.title,
                         isDiet: widget.isDiet,
                         calories: widget.calories,
@@ -1853,7 +1850,7 @@ class _DetailPanduanMasakPageState
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => SemuaUlasanPage(
+                      builder: (_) => RecipeReviewsPage(
                         recipeTitle: widget.title,
                         rating: effectiveRating,
                         reviewCount: effectiveCount,
@@ -1994,7 +1991,7 @@ class _DetailPanduanMasakPageState
               onPressed: () async {
                 final res = await Navigator.of(context).push<bool>(
                   MaterialPageRoute(
-                    builder: (_) => RatingHasilMasakanPage(
+                    builder: (_) => CookingRatingPage(
                       title: widget.title,
                       isDiet: widget.isDiet,
                       calories: widget.calories,
@@ -2090,7 +2087,7 @@ class _DetailPanduanMasakPageState
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => RatingHasilMasakanPage(
+                        builder: (_) => CookingRatingPage(
                           title: widget.title,
                           isDiet: widget.isDiet,
                           calories: widget.calories,

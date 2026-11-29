@@ -10,8 +10,8 @@ import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_review_card.dart';
-import '../recipe/semua_ulasan_page.dart';
-import '../recommendation/rating_hasil_masakan_page.dart';
+import '../recipe/recipe_reviews_page.dart';
+import '../recommendation/cooking_rating_page.dart';
 
 export '../../data/models.dart' show RecipeReview;
 
@@ -222,7 +222,7 @@ class DetailResepPage extends ConsumerWidget {
                         }
                         final res = await Navigator.of(context).push<bool>(
                           MaterialPageRoute(
-                            builder: (_) => RatingHasilMasakanPage(
+                            builder: (_) => CookingRatingPage(
                               title: title,
                               isDiet: isDiet,
                               calories: calories,
@@ -926,7 +926,7 @@ class DetailResepPage extends ConsumerWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => SemuaUlasanPage(
+                      builder: (_) => RecipeReviewsPage(
                         recipeTitle: title,
                         rating: displayRating,
                         reviewCount: reviewsToShow.length,
@@ -1067,7 +1067,7 @@ class DetailResepPage extends ConsumerWidget {
                     onPressed: () async {
                       final res = await Navigator.of(context).push<bool>(
                         MaterialPageRoute(
-                          builder: (_) => RatingHasilMasakanPage(
+                          builder: (_) => CookingRatingPage(
                             title: title,
                             isDiet: isDiet,
                             calories: calories,
@@ -1224,7 +1224,7 @@ class DetailResepPage extends ConsumerWidget {
                   Navigator.pop(sheetCtx);
                   final res = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => RatingHasilMasakanPage(
+                      builder: (_) => CookingRatingPage(
                         title: title,
                         isDiet: isDiet,
                         calories: calories,

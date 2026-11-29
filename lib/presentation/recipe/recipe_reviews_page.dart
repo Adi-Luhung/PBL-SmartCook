@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../data/models.dart';
+import '../../providers/app_providers.dart';
+import '../recommendation/cooking_rating_page.dart';
 import 'recipe_review_card.dart';
 
-class SemuaUlasanPage extends StatefulWidget {
-  const SemuaUlasanPage({
+class RecipeReviewsPage extends ConsumerStatefulWidget {
+  const RecipeReviewsPage({
     super.key,
     required this.recipeTitle,
     required this.rating,
-    required this.reviewCount,
-    required this.reviews,
+    this.reviewCount = 0,
+    this.reviews = const [],
     this.currentUserId,
     this.recipeId,
+    this.filterDocId,
     this.onDeleteReview,
   });
 
@@ -22,18 +28,228 @@ class SemuaUlasanPage extends StatefulWidget {
   final List<RecipeReview> reviews;
   final String? currentUserId;
   final int? recipeId;
+  final String? filterDocId;
   final Future<void> Function(RecipeReview review)? onDeleteReview;
 
   @override
-  State<SemuaUlasanPage> createState() => _SemuaUlasanPageState();
+  ConsumerState<RecipeReviewsPage> createState() => _RecipeReviewsPageState();
 }
 
-class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
+class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
   int? _selectedStar;
+
+  String _resolveReviewerName(
+    RecipeReview review,
+    bool isOwner,
+    User? currentUser,
+  ) {
+    if (isOwner && currentUser != null) {
+      if (review.userName != 'Pengguna SmartCook' &&
+          review.userName.trim().isNotEmpty) {
+        return review.userName;
+      }
+      final metaName =
+          (currentUser.userMetadata?['full_name'] as String?)?.trim() ??
+              (currentUser.userMetadata?['username'] as String?)?.trim() ??
+              (currentUser.email != null && currentUser.email!.contains('@')
+                  ? currentUser.email!.split('@')[0]
+                  : null);
+      if (metaName != null && metaName.isNotEmpty) {
+        return metaName;
+      }
+    }
+    return review.userName;
+  }
+
+  void _showReviewOptions({
+    required BuildContext context,
+    required RecipeReview review,
+    required String? currentUserId,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      backgroundColor: Colors.white,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8FAF0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: Color(0xFF084E38),
+                  ),
+                ),
+                title: const Text(
+                  'Edit Ulasan',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                subtitle: const Text(
+                  'Ubah rating atau catatan ulasanmu',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.pop(sheetCtx);
+                  final res = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => CookingRatingPage(
+                        title: widget.recipeTitle,
+                        recipeId: widget.recipeId,
+                        docId: review.docId,
+                        initialRating: review.rating,
+                        initialNotes: review.comment,
+                        initialTags: review.tags,
+                      ),
+                    ),
+                  );
+                  if (res == true && widget.recipeId != null) {
+                    ref.invalidate(recipeReviewsProvider(widget.recipeId!));
+                  }
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+                title: const Text(
+                  'Hapus Ulasan',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+                subtitle: const Text(
+                  'Hapus ulasan dan rating ini secara permanen',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 12,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                onTap: () async {
+                  Navigator.pop(sheetCtx);
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogCtx) => AlertDialog(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      backgroundColor: Colors.white,
+                      title: const Text(
+                        'Hapus Ulasan?',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      content: const Text(
+                        'Ulasan dan rating kamu akan dihapus dari resep dan dokumentasi masak.',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 13,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogCtx, false),
+                          child: const Text('Batal'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogCtx, true),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                          ),
+                          child: const Text(
+                            'Hapus',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (confirmed == true &&
+                      review.docId != null &&
+                      currentUserId != null) {
+                    await ref
+                        .read(recipeRepositoryProvider)
+                        .deleteReview(review.docId!, currentUserId);
+                    await CookDocService.instance.removeCookDoc(review.docId!);
+                    if (widget.recipeId != null) {
+                      ref.invalidate(recipeReviewsProvider(widget.recipeId!));
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final allReviews = widget.reviews;
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    final currentUserId = widget.currentUserId ?? currentUser?.id;
+
+    final reviewsAsync = widget.recipeId != null
+        ? ref.watch(recipeReviewsProvider(widget.recipeId!))
+        : null;
+    final rawReviews = reviewsAsync?.value ?? widget.reviews;
+    final allReviews = widget.filterDocId != null
+        ? rawReviews.where((r) => r.docId == widget.filterDocId).toList()
+        : rawReviews;
+    final isOwnOnly = widget.filterDocId != null;
+    final isLoadingOwn = isOwnOnly && (reviewsAsync?.isLoading ?? false) && allReviews.isEmpty;
+
     final totalCount = allReviews.length;
     final effectiveRating = totalCount > 0
         ? (allReviews.map((e) => e.rating).reduce((a, b) => a + b) /
@@ -96,9 +312,9 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
             ),
           ),
         ),
-        title: const Text(
-          'Penilaian Resep Masakan',
-          style: TextStyle(
+        title: Text(
+          isOwnOnly ? 'Ulasan Saya' : 'Penilaian Resep Masakan',
+          style: const TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -209,6 +425,7 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
               ],
             ),
           ),
+          if (!isOwnOnly) ...[
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -383,8 +600,16 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
               ),
             ],
           ),
+          ],
           const SizedBox(height: 14),
-          if (filteredReviews.isEmpty)
+          if (isLoadingOwn)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: CircularProgressIndicator(color: Color(0xFF084E38)),
+              ),
+            )
+          else if (filteredReviews.isEmpty)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(
@@ -409,9 +634,11 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
               child: Column(
                 children: [
                   Text(
-                    _selectedStar == null
-                        ? 'Belum Ada Ulasan'
-                        : 'Tidak Ada Ulasan $_selectedStar Bintang',
+                    isOwnOnly
+                        ? 'Ulasan Tidak Ditemukan'
+                        : (_selectedStar == null
+                            ? 'Belum Ada Ulasan'
+                            : 'Tidak Ada Ulasan $_selectedStar Bintang'),
                     style: const TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
                       fontSize: 15,
@@ -421,9 +648,11 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _selectedStar == null
-                        ? 'Jadilah yang pertama memasak resep ini dan bagikan pengalaman serta tips kreasimu!'
-                        : 'Belum ada pengguna yang memberikan rating $_selectedStar bintang untuk resep ini.',
+                    isOwnOnly
+                        ? 'Ulasan kamu untuk resep ini sudah dihapus.'
+                        : (_selectedStar == null
+                            ? 'Jadilah yang pertama memasak resep ini dan bagikan pengalaman serta tips kreasimu!'
+                            : 'Belum ada pengguna yang memberikan rating $_selectedStar bintang untuk resep ini.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
@@ -437,14 +666,29 @@ class _SemuaUlasanPageState extends State<SemuaUlasanPage> {
               ),
             )
           else
-            ...filteredReviews.map(
-              (r) => RecipeReviewCard(
+            ...filteredReviews.map((r) {
+              final isOwner = r.userId != null &&
+                  currentUserId != null &&
+                  r.userId == currentUserId &&
+                  r.docId != null;
+              final rawName =
+                  _resolveReviewerName(r, isOwner, currentUser);
+              final displayName =
+                  isOwner ? rawName : RecipeReviewCard.maskUsername(rawName);
+
+              return RecipeReviewCard(
                 review: r,
-                isOwner: r.userId != null &&
-                    widget.currentUserId != null &&
-                    r.userId == widget.currentUserId,
-              ),
-            ),
+                displayName: displayName,
+                isOwner: isOwner,
+                onOptionsTap: isOwner
+                    ? () => _showReviewOptions(
+                          context: context,
+                          review: r,
+                          currentUserId: currentUserId,
+                        )
+                    : null,
+              );
+            }),
         ],
       ),
     );
