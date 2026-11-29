@@ -14,13 +14,13 @@ import '../../core/widgets/app_button.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
-import '../common/actions.dart';
 import '../explore/detail_resep_page.dart';
 import '../recipe/recipe_detail_loader.dart';
 import 'edit_profile_page.dart';
 import 'photo_crop_page.dart';
+import 'cook_documentation_page.dart';
+import 'saved_recipes_page.dart';
 
-/// Tab Profil — data dari tabel `profiles`, `bookmarks`, dan `cook_docs`.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
@@ -31,7 +31,126 @@ class ProfilePage extends ConsumerWidget {
     CookDocService.instance.clear();
     ProfilePhotoService.instance.clearUser();
     await ref.read(supabaseProvider).auth.signOut();
-    // AuthGate otomatis kembali ke halaman login.
+  }
+
+  Future<void> _confirmLogout(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isSwitchAccount,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: isSwitchAccount
+                      ? const Color(0xFFE8FAF0)
+                      : const Color(0xFFFEE2E2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isSwitchAccount
+                      ? Icons.swap_horiz_rounded
+                      : Icons.logout_rounded,
+                  color: isSwitchAccount
+                      ? const Color(0xFF084E38)
+                      : const Color(0xFFDC2626),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                isSwitchAccount ? 'Ganti Akun' : 'Keluar Akun',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isSwitchAccount
+                    ? 'Yakin ingin beralih ke akun lain?'
+                    : 'Yakin ingin keluar dari akun ini?',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 13.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogCtx, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isSwitchAccount
+                        ? const Color(0xFF084E38)
+                        : const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    isSwitchAccount ? 'Ganti Akun' : 'Keluar',
+                    style: const TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      await _logout(ref);
+    }
   }
 
   @override
@@ -90,10 +209,20 @@ class ProfilePage extends ConsumerWidget {
                   label: 'Ganti Akun',
                   variant: AppButtonVariant.outline,
                   icon: Icons.swap_horiz_rounded,
-                  onPressed: () => _logout(ref),
+                  onPressed: () => _confirmLogout(
+                    context,
+                    ref,
+                    isSwitchAccount: true,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                _LogoutButton(onPressed: () => _logout(ref)),
+                _LogoutButton(
+                  onPressed: () => _confirmLogout(
+                    context,
+                    ref,
+                    isSwitchAccount: false,
+                  ),
+                ),
                 const SizedBox(height: 16),
               ],
             ),
@@ -134,7 +263,6 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
         imageQuality: 90,
       );
       if (image != null && mounted) {
-        // Buka halaman crop untuk atur posisi foto
         final croppedPath = await Navigator.of(context).push<String?>(
           MaterialPageRoute(
             builder: (_) => PhotoCropPage(imagePath: image.path),
@@ -214,7 +342,6 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
               Container(
                 width: 40,
                 height: 4,
@@ -236,13 +363,12 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
                 ),
               ),
               const Divider(height: 16),
-              // Opsi: Unggah dari Galeri
               ListTile(
                 leading: Container(
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
@@ -268,7 +394,6 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
                   _pickPhoto();
                 },
               ),
-              // Opsi: Hapus Foto (hanya muncul jika ada foto)
               if (hasPhoto) ...[
                 const Divider(height: 1, indent: 20, endIndent: 20),
                 ListTile(
@@ -276,7 +401,7 @@ class _ProfileHeaderState extends State<_ProfileHeader> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -425,9 +550,6 @@ class _InfoPill extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────
-// Stat Pill
-// ─────────────────────────────────────────────────
 class _StatPill extends StatelessWidget {
   const _StatPill({required this.label, required this.value});
 
@@ -458,9 +580,6 @@ class _StatPill extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────
-// Kesehatan & Kalori Card
-// ─────────────────────────────────────────────────
 class _HealthCard extends ConsumerWidget {
   const _HealthCard({required this.profile});
 
@@ -478,7 +597,6 @@ class _HealthCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header baris: ikon + judul + tombol Ubah
           Row(
             children: [
               Container(
@@ -534,7 +652,6 @@ class _HealthCard extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
-          // Dua kolom: IMT & Target Kalori
           Row(
             children: [
               Expanded(
@@ -589,7 +706,6 @@ class _HealthCard extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      // BMI Color Bar
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
                         child: Row(
@@ -707,7 +823,6 @@ class _HealthCard extends ConsumerWidget {
     );
   }
 
-  /// 1829 -> "1.829"
   static String _formatKkal(int n) => n.toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (m) => '.',
@@ -721,16 +836,11 @@ class _HealthCard extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────
-// Resep Disimpan
-// ─────────────────────────────────────────────────
 class _SavedRecipesSection extends StatelessWidget {
   const _SavedRecipesSection();
 
   @override
   Widget build(BuildContext context) {
-    // Mendengarkan BookmarkService sendiri: widget ini const, jadi tidak ikut
-    // dibangun ulang saat induknya berubah.
     return ListenableBuilder(
       listenable: BookmarkService.instance,
       builder: (context, _) => _buildContent(context),
@@ -739,6 +849,9 @@ class _SavedRecipesSection extends StatelessWidget {
 
   Widget _buildContent(BuildContext context) {
     final recipes = BookmarkService.instance.savedRecipes;
+    final totalSaved = recipes.length;
+    final displayedRecipes = recipes.take(4).toList();
+
     return Column(
       children: [
         Row(
@@ -752,21 +865,56 @@ class _SavedRecipesSection extends StatelessWidget {
             const Expanded(
               child: Text('Resep Disimpan', style: AppTextStyles.label),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '${recipes.length} Resep',
-                style: const TextStyle(
-                  color: Color(0xFFD97706),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+            if (totalSaved > 4)
+              GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SavedRecipesPage(),
+                    ),
+                  );
+                },
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Lihat Semua',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF084E38),
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: Color(0xFF084E38),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$totalSaved Resep',
+                  style: const TextStyle(
+                    color: Color(0xFFD97706),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -791,16 +939,17 @@ class _SavedRecipesSection extends StatelessWidget {
                   ),
                 )
               : Column(
-                  children: recipes
-                      .asMap()
-                      .entries
-                      .map(
-                        (e) => _SavedRecipeItem(
-                          recipe: e.value,
-                          showDivider: e.key < recipes.length - 1,
+                  children: [
+                    ...displayedRecipes
+                        .asMap()
+                        .entries
+                        .map(
+                          (e) => _SavedRecipeItem(
+                            recipe: e.value,
+                            showDivider: e.key < displayedRecipes.length - 1,
+                          ),
                         ),
-                      )
-                      .toList(),
+                  ],
                 ),
         ),
       ],
@@ -917,9 +1066,6 @@ class _SavedRecipeItem extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────
-// Dokumentasi Masak
-// ─────────────────────────────────────────────────
 class _CookDocSection extends StatelessWidget {
   const _CookDocSection();
 
@@ -929,6 +1075,8 @@ class _CookDocSection extends StatelessWidget {
       listenable: CookDocService.instance,
       builder: (context, _) {
         final docs = CookDocService.instance.items;
+        final totalDocs = docs.length;
+        final displayedDocs = docs.take(4).toList();
 
         return Column(
           children: [
@@ -943,17 +1091,59 @@ class _CookDocSection extends StatelessWidget {
                 const Expanded(
                   child: Text('Dokumentasi Masak', style: AppTextStyles.label),
                 ),
-                GestureDetector(
-                  onTap: () => pickCookPhotoFromGallery(context),
-                  child: const Text(
-                    'Tambah Foto',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                if (totalDocs > 4)
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const CookDocumentationPage(),
+                        ),
+                      );
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Semua',
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF084E38),
+                            ),
+                          ),
+                          SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: Color(0xFF084E38),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8FAF0),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$totalDocs Masakan',
+                      style: const TextStyle(
+                        color: Color(0xFF084E38),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -967,12 +1157,12 @@ class _CookDocSection extends StatelessWidget {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Text(
-                  'Belum ada dokumentasi. Selesaikan sebuah resep atau ketuk "Tambah Foto" untuk memilih dari galeri.',
+                  'Belum ada dokumentasi. Selesaikan sebuah resep untuk mengabadikan hasil masakanmu.',
                   textAlign: TextAlign.center,
                   style: AppTextStyles.bodyMuted,
                 ),
               )
-            else
+            else ...[
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -980,17 +1170,13 @@ class _CookDocSection extends StatelessWidget {
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
                 childAspectRatio: 1.2,
-                children: docs
+                children: displayedDocs
                     .map(
-                      (p) => _PhotoCard(
-                        name: p.name,
-                        time: p.time,
-                        photoPath: p.photoPath,
-                        imageUrl: p.imageUrl,
-                      ),
+                      (p) => _PhotoCard(doc: p),
                     )
                     .toList(),
               ),
+            ],
           ],
         );
       },
@@ -999,21 +1185,13 @@ class _CookDocSection extends StatelessWidget {
 }
 
 class _PhotoCard extends StatelessWidget {
-  const _PhotoCard({
-    required this.name,
-    required this.time,
-    this.photoPath,
-    this.imageUrl,
-  });
+  const _PhotoCard({required this.doc});
 
-  final String name;
-  final String time;
-  final String? photoPath;
-  final String? imageUrl;
+  final CookDocItem doc;
 
   @override
   Widget build(BuildContext context) {
-    final hasLocal = photoPath != null && File(photoPath!).existsSync();
+    final hasLocal = doc.photoPath != null && File(doc.photoPath!).existsSync();
     const placeholder = ColoredBox(
       color: Color(0xFFE2E8F0),
       child: Center(
@@ -1025,64 +1203,132 @@ class _PhotoCard extends StatelessWidget {
       ),
     );
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (hasLocal)
-            Image.file(File(photoPath!), fit: BoxFit.cover)
-          else if (imageUrl != null && imageUrl!.isNotEmpty)
-            Image.network(
-              imageUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => placeholder,
-            )
-          else
-            placeholder,
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Color(0xCC000000)],
-                stops: [0.45, 1.0],
-              ),
+    return GestureDetector(
+      onTap: () => CookDocumentationPage.showDocDetailModal(context, doc),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x120F172A),
+              blurRadius: 10,
+              offset: Offset(0, 4),
             ),
-          ),
-          Positioned(
-            left: 10,
-            right: 10,
-            bottom: 10,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (hasLocal)
+                Image.file(File(doc.photoPath!), fit: BoxFit.cover)
+              else if (doc.imageUrl != null && doc.imageUrl!.isNotEmpty)
+                Image.network(
+                  doc.imageUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
+                )
+              else
+                placeholder,
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xE60F172A)],
+                    stops: [0.42, 1.0],
                   ),
                 ),
-                Text(
-                  time,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doc.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 11,
+                          color: Colors.white70,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            doc.time,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              color: Colors.white70,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              if (doc.rating > 0)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCC0F172A),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 12,
+                          color: Color(0xFFFBBF24),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          doc.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// ─────────────────────────────────────────────────
-// Tombol Keluar (merah outline)
-// ─────────────────────────────────────────────────
 class _LogoutButton extends StatelessWidget {
   const _LogoutButton({required this.onPressed});
 
