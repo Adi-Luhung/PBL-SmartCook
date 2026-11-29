@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/bookmark_service.dart';
+import '../../core/services/ingredient_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
-import '../../core/widgets/app_button.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -15,8 +15,6 @@ import '../profile/profile_page.dart';
 import '../recipe/panduan_masak_loader.dart';
 import 'widgets/recommendation_card.dart';
 
-/// Hasil rekomendasi resep dari bahan yang dipilih di tab Input
-/// (fungsi SQL `match_recipes`, berbobot IDF).
 class RecommendationPage extends ConsumerStatefulWidget {
   const RecommendationPage({
     super.key,
@@ -32,6 +30,43 @@ class RecommendationPage extends ConsumerStatefulWidget {
 }
 
 class _RecommendationPageState extends ConsumerState<RecommendationPage> {
+  final Set<String> _toggledRedIngredients = {};
+
+  void _toggleIngredientColor(String name) {
+    setState(() {
+      if (_toggledRedIngredients.contains(name)) {
+        _toggledRedIngredients.remove(name);
+      } else {
+        _toggledRedIngredients.add(name);
+      }
+    });
+  }
+
+  void _removeIngredient(int index) {
+    final query = ref.read(searchQueryProvider);
+    if (index < 0 || index >= query.names.length) return;
+
+    final removedName = query.names[index];
+    _toggledRedIngredients.remove(removedName);
+    IngredientService.instance.removeIngredient(removedName);
+
+    final newNames = List<String>.from(query.names)..removeAt(index);
+    final newIds = index < query.ids.length
+        ? (List<int>.from(query.ids)..removeAt(index))
+        : query.ids;
+    final newCanonical = index < query.canonical.length
+        ? (List<String>.from(query.canonical)..removeAt(index))
+        : query.canonical;
+
+    ref.read(searchQueryProvider.notifier).set(
+      SearchQuery(
+        names: newNames,
+        ids: newIds,
+        canonical: newCanonical,
+      ),
+    );
+  }
+
   void _openProfile() {
     if (widget.onProfileTap != null) {
       widget.onProfileTap!();
@@ -172,24 +207,135 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: AppColors.textMuted),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.bodyMuted,
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 16),
-            AppButton(
-              label: actionLabel,
-              fullWidth: false,
-              onPressed: onAction,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon, size: 40, color: AppColors.textMuted),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyMuted,
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF084E38),
+                  foregroundColor: Colors.white,
+                  elevation: 1,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: const TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyIngredientsState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8FAF0),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFC7F3DB), width: 1.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0C084E38),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.restaurant_menu_rounded,
+                size: 36,
+                color: Color(0xFF084E38),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Belum Ada Bahan yang Dipilih',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Pilih bahan makanan yang kamu miliki di dapur\nuntuk mendapatkan rekomendasi resep terbaik.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                height: 1.45,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: widget.onAddIngredients,
+              icon: const Icon(
+                Icons.add_circle_outline_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
+              label: const Text(
+                'Pilih Bahan',
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF084E38),
+                foregroundColor: Colors.white,
+                elevation: 2,
+                shadowColor: const Color(0x33084E38),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -201,12 +347,7 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   ) {
     if (query.ids.isEmpty) {
       return [
-        _emptyState(
-          icon: Icons.checklist_rtl,
-          message: 'Belum ada bahan yang dipilih.',
-          actionLabel: 'Pilih Bahan',
-          onAction: widget.onAddIngredients,
-        ),
+        _buildEmptyIngredientsState(),
       ];
     }
     return recipes.when(
@@ -285,9 +426,11 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
                     _buildHeadlineRow(ingredients.length),
-                    const SizedBox(height: 14),
-                    _buildIngredientsChips(ingredients),
-                    if (profile?.bmi != null) ...[
+                    if (ingredients.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _buildIngredientsChips(ingredients),
+                    ],
+                    if (profile?.bmi != null && ingredients.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       _buildDietProfileBanner(dietCategory, budget, profile),
                     ],
@@ -454,10 +597,21 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: const Color(0xFFE8FAF0),
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFA7F3D0),
+                  width: 1.2,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0C084E38),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -477,7 +631,7 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                       fontFamily: AppTextStyles.fontFamily,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF1E293B),
+                      color: Color(0xFF084E38),
                     ),
                   ),
                 ],
@@ -491,7 +645,7 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
 
   Widget _buildIngredientsChips(List<String> ingredients) {
     return SizedBox(
-      height: 36,
+      height: 40,
       child: Row(
         children: [
           GestureDetector(
@@ -514,10 +668,10 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.tune_rounded, size: 15, color: Color(0xFF084E38)),
-                  SizedBox(width: 5),
+                  Icon(Icons.add_rounded, size: 16, color: Color(0xFF084E38)),
+                  SizedBox(width: 4),
                   Text(
-                    'Ubah',
+                    'Tambah',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
                       fontSize: 12,
@@ -541,37 +695,85 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
           Expanded(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.antiAlias,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(left: 8, right: 12, top: 2),
               itemCount: ingredients.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final name = ingredients[index];
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2EBF8),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                final isRed = _toggledRedIngredients.contains(name);
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4, right: 6),
+                  child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      const Icon(
-                        Icons.check,
-                        size: 14,
-                        color: Color(0xFF1E293B),
+                      GestureDetector(
+                        onTap: () => _toggleIngredientColor(name),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isRed
+                                ? const Color(0xFFFEE2E2)
+                                : const Color(0xFFE2EBF8),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isRed
+                                  ? const Color(0xFFEF4444)
+                                  : Colors.transparent,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Text(
+                            name,
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isRed
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFF1E293B),
+                            ),
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E293B),
+                      Positioned(
+                        top: -5,
+                        right: -5,
+                        child: GestureDetector(
+                          onTap: () => _removeIngredient(index),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: isRed
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF94A3B8),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white,
+                                width: 1.6,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x28000000),
+                                  blurRadius: 3,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 10,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],

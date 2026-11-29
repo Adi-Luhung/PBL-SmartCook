@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/bookmark_service.dart';
 import '../../core/services/ingredient_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../profile/profile_page.dart';
 import 'rating_hasil_masakan_page.dart';
@@ -47,18 +48,10 @@ class DetailPanduanMasakPage extends StatefulWidget {
   final int proteinGrams;
   final int carbsGrams;
   final int fatGrams;
-
-  /// Dari dataset: perkiraan berat bahan per porsi (g) dan kepadatan kalori (kkal / 100 g).
   final int? weightPerPortionGrams;
   final int? caloriesPer100g;
-
-  /// Takaran per bahan (kunci = teks di [ingredientList]); opsional.
   final Map<String, String>? ingredientQuantities;
-
-  /// Resep database; null = resep lokal (data contoh).
   final int? recipeId;
-
-  /// false = sembunyikan rating & ulasan (resep database belum punya ulasan).
   final bool showReviews;
 
   @override
@@ -67,6 +60,21 @@ class DetailPanduanMasakPage extends StatefulWidget {
 
 class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
   final Set<int> _helpfulReviews = {};
+  final Set<String> _toggledAvailable = {};
+  final Set<String> _toggledUnavailable = {};
+
+  void _toggleIngredientAvailability(String ingredient) {
+    final lower = ingredient.toLowerCase().trim();
+    setState(() {
+      if (_isAvailable(ingredient)) {
+        _toggledAvailable.remove(lower);
+        _toggledUnavailable.add(lower);
+      } else {
+        _toggledUnavailable.remove(lower);
+        _toggledAvailable.add(lower);
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -216,11 +224,29 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
 
   bool _isAvailable(String ingredientName) {
     final recipeLower = ingredientName.toLowerCase().trim();
-    final users = _currentUserIngredients;
-    for (final raw in users) {
-      final userLower = raw.toLowerCase().trim();
+    if (_toggledUnavailable.contains(recipeLower)) return false;
+    if (_toggledAvailable.contains(recipeLower)) return true;
+
+    final users = <String>{
+      ..._currentUserIngredients.map((s) => s.toLowerCase().trim()),
+      ...IngredientService.instance.selectedIngredients.map((s) => s.toLowerCase().trim()),
+    };
+
+    for (final userLower in users) {
       if (userLower.isEmpty) continue;
       if (recipeLower == userLower) return true;
+      if (recipeLower.contains(userLower) || userLower.contains(recipeLower)) return true;
+
+      final userWords = userLower.split(RegExp(r'\s+')).where((w) => w.length > 2);
+      for (final word in userWords) {
+        if (recipeLower.contains(word)) return true;
+      }
+
+      final recipeWords = recipeLower.split(RegExp(r'\s+')).where((w) => w.length > 2);
+      for (final word in recipeWords) {
+        if (userLower.contains(word)) return true;
+      }
+
       if (_isKnownMatch(recipeLower, userLower)) return true;
     }
     return false;
@@ -277,15 +303,41 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: const Icon(
-                  Icons.arrow_back,
-                  size: 22,
-                  color: Color(0xFF0F172A),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFE2E8F0),
+                    width: 1.2,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x060F172A),
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: const Center(
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        size: 24,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               const Text(
                 'Detail Resep',
                 style: TextStyle(
@@ -297,21 +349,17 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
               ),
             ],
           ),
-          GestureDetector(
+          InkWell(
             onTap: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfilePage()),
               );
             },
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                color: Color(0xFF084E38),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.person, color: Colors.white, size: 20),
+            borderRadius: BorderRadius.circular(20),
+            child: const Tooltip(
+              message: 'Profil',
+              child: ProfileAvatar(radius: 18, iconSize: 20),
             ),
           ),
         ],
@@ -378,17 +426,38 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.90),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(999),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x18000000),
+                            blurRadius: 6,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        '$availableCount dari $totalCount Bahan Siap',
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF084E38),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '$availableCount dari $totalCount Bahan Siap',
+                            style: const TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF084E38),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Container(
@@ -559,7 +628,6 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
   }
 
   Widget _buildNutritionCard() {
-    // Kecukupan protein harian (AKG dewasa ≈ 60 g).
     final proteinAkg = (widget.proteinGrams / 60.0).clamp(0.0, 1.0);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -824,10 +892,14 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFEEF2FF),
+                color: const Color(0xFFE8FAF0),
                 borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: const Color(0xFFA7F3D0),
+                  width: 1.2,
+                ),
               ),
               child: Text(
                 '${ingredients.length} Bahan',
@@ -835,7 +907,7 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
                   fontFamily: AppTextStyles.fontFamily,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF4338CA),
+                  color: Color(0xFF084E38),
                 ),
               ),
             ),
@@ -906,81 +978,90 @@ class _DetailPanduanMasakPageState extends State<DetailPanduanMasakPage> {
     final quantity = widget.ingredientQuantities?[ingredient];
     final note = quantity ?? '';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: available
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFEF4444),
-              shape: BoxShape.circle,
-            ),
+    return InkWell(
+      onTap: () => _toggleIngredientAvailability(ingredient),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: available
+                ? const Color(0xFFC7F3DB)
+                : const Color(0xFFF1F5F9),
+            width: 1,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ingredient,
-                  style: const TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                if (note.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    note,
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      fontWeight: quantity != null
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: quantity != null
-                          ? const Color(0xFF084E38)
-                          : const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: available
-                  ? const Color(0xFFD1FAE5)
-                  : const Color(0xFFFEE2E2),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              available ? 'Tersedia ✓' : 'Belum Tersedia ⏱',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
                 color: available
-                    ? const Color(0xFF065F46)
-                    : const Color(0xFF991B1B),
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFEF4444),
+                shape: BoxShape.circle,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ingredient,
+                    style: const TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  if (note.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note,
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12,
+                        fontWeight: quantity != null
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: quantity != null
+                            ? const Color(0xFF084E38)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: available
+                    ? const Color(0xFFD1FAE5)
+                    : const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                available ? 'Tersedia ✓' : 'Belum Tersedia ⏱',
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: available
+                      ? const Color(0xFF065F46)
+                      : const Color(0xFF991B1B),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

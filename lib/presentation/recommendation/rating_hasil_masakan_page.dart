@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/profile_avatar.dart';
+import '../profile/profile_page.dart';
 
 class RatingHasilMasakanPage extends StatefulWidget {
   const RatingHasilMasakanPage({
@@ -28,7 +30,6 @@ class RatingHasilMasakanPage extends StatefulWidget {
   final String? imageUrl;
   final ValueChanged<int>? onBottomNavTap;
 
-  /// Resep database yang dimasak (untuk dicatat di jurnal dapur); null = tidak terkait resep.
   final int? recipeId;
 
   @override
@@ -40,7 +41,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   final TextEditingController _notesController = TextEditingController();
 
   File? _selectedImageFile;
-  double _rating = 5.0;
+  double _rating = 0.0;
 
   final List<String> _availableTags = [
     'Rasa Pas',
@@ -99,6 +100,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   }
 
   String get _ratingDescription {
+    if (_rating <= 0) return 'Ketuk bintang untuk memberi penilaian';
     if (_rating >= 4.5) return 'Sangat Lezat & Sesuai Ekspektasi';
     if (_rating >= 3.5) return 'Lezat & Memuaskan';
     if (_rating >= 2.5) return 'Cukup Baik & Bisa Dinikmati';
@@ -748,7 +750,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.stars_rounded, size: 20, color: Color(0xFFC2410C)),
+                  Icon(Icons.stars_rounded, size: 20, color: Color(0xFFF59E0B)),
                   SizedBox(width: 8),
                   Text(
                     'Rating Hasil Masakan',
@@ -767,16 +769,22 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   vertical: 3,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0F2FE),
+                  color: _rating > 0
+                      ? const Color(0xFFFEF3C7)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${_rating.toStringAsFixed(1)} / 5.0',
-                  style: const TextStyle(
+                  _rating > 0
+                      ? '${_rating.toStringAsFixed(1)} / 5.0'
+                      : '0.0 / 5.0',
+                  style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0284C7),
+                    color: _rating > 0
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ),
@@ -797,8 +805,12 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: const Color(0xFFFFFBEB),
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFFEF3C7),
+                width: 1.2,
+              ),
             ),
             child: Column(
               children: [
@@ -806,7 +818,8 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(5, (index) {
                     final starValue = index + 1;
-                    final isFilled = starValue <= _rating.round();
+                    final isFilled =
+                        _rating > 0 && starValue <= _rating.round();
 
                     return GestureDetector(
                       onTap: () {
@@ -815,13 +828,13 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                         });
                       },
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                         child: Icon(
-                          isFilled
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          size: 32,
-                          color: const Color(0xFF9A3412),
+                          Icons.star_rounded,
+                          size: 36,
+                          color: isFilled
+                              ? const Color(0xFFFFB800)
+                              : const Color(0xFFCBD5E1),
                         ),
                       ),
                     );
@@ -830,11 +843,13 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                 const SizedBox(height: 6),
                 Text(
                   _ratingDescription,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    color: _rating > 0
+                        ? const Color(0xFF92400E)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -1090,13 +1105,41 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            size: 22,
-            color: Color(0xFF0F172A),
+        leading: Center(
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+                width: 1.2,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x060F172A),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.of(context).pop(),
+                child: const Center(
+                  child: Icon(
+                    Icons.chevron_left_rounded,
+                    size: 24,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ),
           ),
-          onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
           'Detail Resep',
@@ -1107,6 +1150,26 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             color: Color(0xFF0F172A),
           ),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
+                ),
+              ),
+            ),
+          ),
+        ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1, thickness: 1.2, color: Color(0xFFF1F5F9)),

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
+import '../profile/profile_page.dart';
 import '../recommendation/rating_hasil_masakan_page.dart';
 
 export '../../data/models.dart' show RecipeReview;
@@ -42,16 +44,9 @@ class DetailResepPage extends ConsumerWidget {
   final List<String> ingredientList;
   final List<Map<String, String>> stepList;
 
-  /// false = sembunyikan bagian rating & ulasan (resep dari database belum punya ulasan).
   final bool showReviews;
-
-  /// Resep database (untuk jurnal dapur); null = resep lokal.
   final int? recipeId;
-
-  /// Takaran per bahan (kunci = teks di [ingredientList]); opsional.
   final Map<String, String>? ingredientQuantities;
-
-  /// Konten tambahan di bawah langkah pembuatan (mis. kartu gizi, tombol dokumentasi).
   final Widget? extraContent;
 
   @override
@@ -81,23 +76,68 @@ class DetailResepPage extends ConsumerWidget {
                 ),
               ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      size: 22,
-                      color: Color(0xFF0F172A),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFE2E8F0),
+                            width: 1.2,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x060F172A),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.of(context).pop(),
+                            child: const Center(
+                              child: Icon(
+                                Icons.chevron_left_rounded,
+                                size: 24,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Detail Resep',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  const Text(
-                    'Detail Resep',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ProfilePage()),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Tooltip(
+                      message: 'Profil',
+                      child: ProfileAvatar(radius: 18, iconSize: 20),
                     ),
                   ),
                 ],
