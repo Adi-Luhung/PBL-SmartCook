@@ -51,6 +51,12 @@ class PanduanMasakLoader extends ConsumerWidget {
         int perPortion(double? v) => v == null ? 0 : (v / portions).round();
         final calories = caloriesPerPortion(r.kalori, r.beratG);
         final berat = r.beratG;
+        final reviews =
+            ref.watch(recipeReviewsProvider(recipeId)).value ?? const [];
+        final rating = reviews.isNotEmpty
+            ? (reviews.map((e) => e.rating).reduce((a, b) => a + b) /
+                reviews.length)
+            : 0.0;
         final allUserIngredients = <String>{
           ...query.canonical,
           ...query.names,
@@ -63,7 +69,10 @@ class PanduanMasakLoader extends ConsumerWidget {
           calories: calories,
           portions: portions,
           isDiet: isDietPortion(calories, budget) ?? false,
-          showReviews: false,
+          showReviews: true,
+          reviews: reviews,
+          rating: rating,
+          reviewCount: reviews.length,
           recipeId: recipeId,
           ingredientList: r.ingredients.map(titleCase).toList(),
           ingredientQuantities: {

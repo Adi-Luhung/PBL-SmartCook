@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/profile_avatar.dart';
+import '../auth/auth_page.dart';
 import '../profile/profile_page.dart';
 
 class RatingHasilMasakanPage extends StatefulWidget {
@@ -20,6 +22,10 @@ class RatingHasilMasakanPage extends StatefulWidget {
     this.imageUrl,
     this.onBottomNavTap,
     this.recipeId,
+    this.docId,
+    this.initialRating,
+    this.initialNotes,
+    this.initialTags,
   });
 
   final String title;
@@ -31,6 +37,10 @@ class RatingHasilMasakanPage extends StatefulWidget {
   final ValueChanged<int>? onBottomNavTap;
 
   final int? recipeId;
+  final String? docId;
+  final double? initialRating;
+  final String? initialNotes;
+  final List<String>? initialTags;
 
   @override
   State<RatingHasilMasakanPage> createState() => _RatingHasilMasakanPageState();
@@ -55,6 +65,15 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   void initState() {
     super.initState();
     _selectedTags.clear();
+    if (widget.initialRating != null) {
+      _rating = widget.initialRating!;
+    }
+    if (widget.initialNotes != null) {
+      _notesController.text = widget.initialNotes!;
+    }
+    if (widget.initialTags != null) {
+      _selectedTags.addAll(widget.initialTags!);
+    }
     _notesController.addListener(_onNotesChanged);
   }
 
@@ -422,10 +441,56 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
     ];
     final shortDate = '${now.day} ${months[now.month - 1]}';
 
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      _showLoginPrompt();
+      return;
+    }
+
+    try {
+      final metaName = (user.userMetadata?['full_name'] as String?)?.trim() ??
+          (user.userMetadata?['username'] as String?)?.trim() ??
+          (user.email != null && user.email!.contains('@')
+              ? user.email!.split('@').first
+              : null);
+      if (metaName != null && metaName.isNotEmpty) {
+        await Supabase.instance.client.from('profiles').upsert({
+          'user_id': user.id,
+          'full_name': metaName,
+        }, onConflict: 'user_id');
+      }
+    } catch (_) {}
+
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
     try {
+      if (widget.docId != null) {
+        await Supabase.instance.client
+            .from('cook_docs')
+            .update({
+              'rating': _rating,
+              'note': _notesController.text.trim().isEmpty
+                  ? null
+                  : _notesController.text.trim(),
+              'tags': _selectedTags.toList(),
+            })
+            .eq('id', widget.docId!)
+            .eq('user_id', user.id);
+
+        CookDocService.instance.loadFromServer();
+
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Ulasan dan penilaian berhasil diperbarui!'),
+            backgroundColor: Color(0xFF084E38),
+            duration: Duration(seconds: 2),
+          ),
+        );
+        navigator.pop(true);
+        return;
+      }
+
       final saved = await CookDocService.instance.addCookDoc(
         CookDocItem(
           name: widget.title,
@@ -462,6 +527,89 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
         setState(() => _isSaving = false);
       }
     }
+  }
+
+  void _showLoginPrompt() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: Colors.white,
+        title: const Row(
+          children: [
+            Icon(
+              Icons.lock_outline_rounded,
+              color: Color(0xFF084E38),
+              size: 22,
+            ),
+            SizedBox(width: 8),
+            Text(
+              'Masuk Akun Diperlukan',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Silakan masuk atau daftar akun terlebih dahulu untuk memberikan ulasan dan rating pada resep masakan ini.',
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            color: Color(0xFF475569),
+            height: 1.45,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text(
+              'Batal',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AuthPage()),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF084E38),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            child: const Text(
+              'Masuk Sekarang',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildTopBanner() {
@@ -965,7 +1113,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -985,15 +1133,15 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   Icon(
                     Icons.edit_note_rounded,
                     size: 22,
-                    color: Color(0xFF059669),
+                    color: Color(0xFF084E38),
                   ),
                   SizedBox(width: 8),
                   Text(
-                    'Catatan Dapur Pribadi',
+                    'Catatan',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                     ),
                   ),
@@ -1010,41 +1158,39 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _notesController,
+            maxLines: 4,
+            maxLength: 200,
+            buildCounter: (
+              context, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) => null,
+            style: const TextStyle(
+              fontFamily: AppTextStyles.fontFamily,
+              fontSize: 13.5,
+              color: Color(0xFF0F172A),
+              height: 1.5,
             ),
-            child: TextField(
-              controller: _notesController,
-              maxLines: 4,
-              maxLength: 200,
-              buildCounter: (
-                context, {
-                required currentLength,
-                required isFocused,
-                maxLength,
-              }) => null,
-              style: const TextStyle(
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Tuliskan catatan atau ulasan pengalaman memasakmu...',
+              hintStyle: TextStyle(
                 fontFamily: AppTextStyles.fontFamily,
                 fontSize: 13,
-                color: Color(0xFF0F172A),
-                height: 1.45,
+                color: Color(0xFF94A3B8),
+                height: 1.5,
               ),
-              decoration: const InputDecoration.collapsed(
-                hintText: 'Brokoli ditambah sedikit wijen sangrai, dressing jeruk nipis pas dan segar...',
-                hintStyle: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                  height: 1.45,
-                ),
-              ),
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.fromLTRB(4, 6, 4, 8),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFFF1F5F9), height: 1),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
             child: Text(
@@ -1084,9 +1230,9 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   color: Colors.white,
                 ),
               )
-            : const Text(
-                'Selesai',
-                style: TextStyle(
+            : Text(
+                widget.docId != null ? 'Simpan Perubahan' : 'Selesai',
+                style: const TextStyle(
                   fontFamily: AppTextStyles.fontFamily,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -1141,9 +1287,9 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             ),
           ),
         ),
-        title: const Text(
-          'Detail Resep',
-          style: TextStyle(
+        title: Text(
+          widget.docId != null ? 'Edit Penilaian' : 'Detail Resep',
+          style: const TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             fontSize: 18,
             fontWeight: FontWeight.w700,
