@@ -322,21 +322,21 @@ class DetailResepPage extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 11,
-                        vertical: 6,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: isDiet
-                            ? const Color(0xFF059669).withValues(alpha: 0.90)
-                            : const Color(0xFFD97706).withValues(alpha: 0.90),
+                        color: Colors.white.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
+                          color: isDiet
+                              ? const Color(0xFFA7F3D0)
+                              : const Color(0xFFFDE68A),
                           width: 1,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.20),
-                            blurRadius: 8,
+                            color: Colors.black.withValues(alpha: 0.10),
+                            blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
                         ],
@@ -349,16 +349,20 @@ class DetailResepPage extends ConsumerWidget {
                                 ? Icons.eco_rounded
                                 : Icons.restaurant_menu_rounded,
                             size: 13,
-                            color: Colors.white,
+                            color: isDiet
+                                ? const Color(0xFF0E6E4E)
+                                : const Color(0xFFB45309),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             isDiet ? 'Diet Sehat' : 'Non-Diet',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: AppTextStyles.fontFamily,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: isDiet
+                                  ? const Color(0xFF0E6E4E)
+                                  : const Color(0xFFB45309),
                               letterSpacing: 0.2,
                             ),
                           ),

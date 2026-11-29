@@ -179,21 +179,60 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
     try {
       final repo = ref.read(recipeRepositoryProvider);
-      final maxOffset = (_categoryFilter == null && _dietFilter == null)
-          ? 5000
-          : 150;
-      var rows = await repo.exploreRecipes(
-        category: _categoryFilter,
-        maxKkal: _maxKkal,
-        minKkal: _minKkal,
-        offset: _random.nextInt(maxOffset),
-      );
-      if (rows.isEmpty) {
+      List<RecipeSummary> rows;
+      if (_categoryFilter == null && _dietFilter == null) {
+        final results = await Future.wait([
+          repo.exploreRecipes(
+            maxKkal: _mealBudget.toDouble(),
+            limit: 10,
+            offset: _random.nextInt(3000),
+          ),
+          repo.exploreRecipes(
+            minKkal: (_mealBudget + 1).toDouble(),
+            limit: 10,
+            offset: _random.nextInt(150),
+          ),
+        ]);
+        var dietRows = results[0];
+        var nonDietRows = results[1];
+        if (dietRows.isEmpty) {
+          dietRows = await repo.exploreRecipes(
+            maxKkal: _mealBudget.toDouble(),
+            limit: 10,
+          );
+        }
+        if (nonDietRows.isEmpty) {
+          nonDietRows = await repo.exploreRecipes(
+            minKkal: (_mealBudget + 1).toDouble(),
+            limit: 10,
+          );
+        }
+        rows = <RecipeSummary>[];
+        final seen = <int>{};
+        final maxLen = max(dietRows.length, nonDietRows.length);
+        for (var i = 0; i < maxLen; i++) {
+          if (i < dietRows.length && seen.add(dietRows[i].id)) {
+            rows.add(dietRows[i]);
+          }
+          if (i < nonDietRows.length && seen.add(nonDietRows[i].id)) {
+            rows.add(nonDietRows[i]);
+          }
+        }
+      } else {
+        final maxOffset = _categoryFilter == null ? 3000 : 150;
         rows = await repo.exploreRecipes(
           category: _categoryFilter,
           maxKkal: _maxKkal,
           minKkal: _minKkal,
+          offset: _random.nextInt(maxOffset),
         );
+        if (rows.isEmpty) {
+          rows = await repo.exploreRecipes(
+            category: _categoryFilter,
+            maxKkal: _maxKkal,
+            minKkal: _minKkal,
+          );
+        }
       }
       if (!mounted || seq != _browseSeq) return;
       setState(() {
