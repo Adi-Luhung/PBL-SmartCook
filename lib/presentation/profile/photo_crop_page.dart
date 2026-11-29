@@ -52,7 +52,6 @@ class _PhotoCropPageState extends State<PhotoCropPage> {
       //    Lingkaran di UI = 85% lebar layar, selalu di tengah.
       //    Di captured image (pixelRatio=3) lebarnya juga 85% dari imgW.
       final cropDiameter = imgW * 0.85;
-      final cropRadius = cropDiameter / 2;
       final centerX = imgW / 2;
       final centerY = imgH / 2;
 
@@ -152,7 +151,7 @@ class _PhotoCropPageState extends State<PhotoCropPage> {
               child: CustomPaint(
                 painter: _CropOverlayPainter(
                   radius: circleRadius,
-                  overlayColor: Colors.black.withOpacity(0.52),
+                  overlayColor: Colors.black.withValues(alpha: 0.52),
                   borderColor: Colors.white,
                   borderWidth: 2.0,
                 ),

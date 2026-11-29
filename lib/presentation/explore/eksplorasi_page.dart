@@ -147,8 +147,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
       r.calories > 0 && r.calories <= _mealBudget;
 
   bool _isChipSelected(String title) {
-    if (title == 'Semua')
+    if (title == 'Semua') {
       return _selectedCategory == 'Semua' && _dietFilter == null;
+    }
     if (title == _dietDiet || title == _dietNon) return _dietFilter == title;
     return _selectedCategory == title;
   }

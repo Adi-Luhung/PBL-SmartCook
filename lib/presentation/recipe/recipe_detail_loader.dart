@@ -204,14 +204,11 @@ class _NutritionCardState extends State<_NutritionCard> {
         ? ((kalori * 100) / berat).round()
         : null;
 
-    final String calVal;
     final String protVal;
     final String karboVal;
     final String lemakVal;
 
     if (portions <= 1 || _showPerPortion) {
-      final perPortionCal = caloriesPerPortion(kalori, berat);
-      calVal = _n(perPortionCal.toDouble());
       protVal = widget.detail.proteinG != null
           ? (widget.detail.proteinG! / portions)
               .toStringAsFixed(1)
@@ -228,7 +225,6 @@ class _NutritionCardState extends State<_NutritionCard> {
               .replaceAll('.0', '')
           : '-';
     } else {
-      calVal = _n(kalori);
       protVal =
           widget.detail.proteinG != null ? _n(widget.detail.proteinG!) : '-';
       karboVal = widget.detail.karboG != null ? _n(widget.detail.karboG!) : '-';

@@ -1000,7 +1000,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     final Map<String, List<_IngredientItem>> categoryMap = catalog.when(
       data: _mapCatalogToCategories,
       loading: () => _fallbackIngredientsByCategory,
-      error: (_, __) => _fallbackIngredientsByCategory,
+      error: (_, _) => _fallbackIngredientsByCategory,
     );
 
     final currentItems = categoryMap[_activeCategory] ?? [];
