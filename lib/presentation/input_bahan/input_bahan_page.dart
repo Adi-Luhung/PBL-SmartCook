@@ -422,6 +422,13 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       _showNotification('Pilih minimal satu bahan dulu.', isError: true);
       return;
     }
+    if (!hasMainIngredient(_selected)) {
+      _showNotification(
+        'Tambahkan minimal satu bahan utama, tidak hanya bumbu.',
+        isError: true,
+      );
+      return;
+    }
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -495,7 +502,19 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({bool compact = false}) {
+    if (compact) {
+      return const Text(
+        'Bahan dan Masakan',
+        style: TextStyle(
+          fontFamily: AppTextStyles.fontFamily,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF111827),
+          letterSpacing: -0.2,
+        ),
+      );
+    }
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -503,20 +522,20 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           'Bahan dan Masakan',
           style: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             color: Color(0xFF111827),
             letterSpacing: -0.3,
           ),
         ),
-        SizedBox(height: 4),
+        SizedBox(height: 2),
         Text(
           'Pilih bahan makanan yang tersedia, kami temukan resep lezat untukmu.',
           style: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13,
+            fontSize: 12.5,
             color: Color(0xFF6B7280),
-            height: 1.35,
+            height: 1.3,
           ),
         ),
       ],
@@ -560,7 +579,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
             ),
             borderRadius: BorderRadius.circular(16),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: [
                   const Flexible(
@@ -568,7 +587,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       'BAHAN TERPILIH',
                       style: TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
                         color: Color(0xFF1E293B),
@@ -591,7 +610,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       '${_selected.length}',
                       style: const TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF065F46),
                       ),
@@ -603,7 +622,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     color: const Color(0xFF6B7280),
-                    size: 22,
+                    size: 20,
                   ),
                 ],
               ),
@@ -611,57 +630,62 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           ),
           if (_isSelectedIngredientsExpanded) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _selected.map((item) {
-                  return Container(
-                    padding: const EdgeInsets.only(
-                      left: 12,
-                      right: 6,
-                      top: 6,
-                      bottom: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFF00B074),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item,
-                          style: const TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0E6E4E),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 75),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _selected.map((item) {
+                      return Container(
+                        padding: const EdgeInsets.only(
+                          left: 10,
+                          right: 6,
+                          top: 4,
+                          bottom: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: const Color(0xFF00B074),
+                            width: 1.2,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        GestureDetector(
-                          key: ValueKey('remove_selected_$item'),
-                          onTap: () => _removeIngredient(item),
-                          child: const Icon(
-                            Icons.close,
-                            size: 16,
-                            color: Color(0xFF0E6E4E),
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item,
+                              style: const TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0E6E4E),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            GestureDetector(
+                              key: ValueKey('remove_selected_$item'),
+                              onTap: () => _removeIngredient(item),
+                              child: const Icon(
+                                Icons.close,
+                                size: 15,
+                                color: Color(0xFF0E6E4E),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -670,7 +694,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       '${_selected.length} bahan aktif dipilih',
                       style: const TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         color: Color(0xFF9CA3AF),
                       ),
                       maxLines: 1,
@@ -685,7 +709,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       children: [
                         Icon(
                           Icons.delete_outline,
-                          size: 16,
+                          size: 15,
                           color: Color(0xFF6B7280),
                         ),
                         SizedBox(width: 4),
@@ -693,7 +717,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                           'Hapus Semua',
                           style: TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                             color: Color(0xFF6B7280),
                           ),
@@ -954,7 +978,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     return Container(
       key: const ValueKey('seasoning_warning_banner'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(12),
@@ -974,20 +998,20 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                 padding: EdgeInsets.only(top: 2),
                 child: Icon(
                   Icons.info_outline_rounded,
-                  size: 18,
+                  size: 16,
                   color: Color(0xFFD97706),
                 ),
               ),
-              SizedBox(width: 8),
+              SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Tambahkan minimal satu bahan utama (misalnya ayam, telur, tahu, atau sayur), tidak hanya bumbu.',
                   style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: Color(0xFF92400E),
-                    height: 1.35,
+                    height: 1.3,
                   ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -995,7 +1019,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             runSpacing: 4,
@@ -1051,7 +1075,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
 
   Widget _buildBottomCta({required bool isSeasoningOnly}) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -1068,11 +1092,11 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         children: [
           if (isSeasoningOnly) ...[
             _buildSeasoningWarningBanner(),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
           ],
           SizedBox(
             width: double.infinity,
-            height: 52,
+            height: 48,
             child: ElevatedButton(
               onPressed: (_searching || isSeasoningOnly)
                   ? null
@@ -1114,7 +1138,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isSeasoningOnly = _selected.isNotEmpty && !hasMainIngredient(_selected);
     final catalog = ref.watch(ingredientCatalogProvider);
     final Map<String, List<_IngredientItem>> categoryMap = catalog.when(
       data: _mapCatalogToCategories,
@@ -1146,6 +1169,16 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       }
     }
 
+    final categoryByName = <String, String>{};
+    for (final s in allSuggestions) {
+      if (s.category != null) {
+        categoryByName[normalizeIngredientName(s.name)] = s.category!;
+      }
+    }
+
+    final isSeasoningOnly =
+        _selected.isNotEmpty && !hasMainIngredient(_selected, categoryByName);
+
     final currentItems = categoryMap[_activeCategory] ?? [];
     final displayedItems = currentItems.where((item) {
       if (_searchQuery.isNotEmpty &&
@@ -1160,38 +1193,53 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       body: Column(
         children: [
           _buildTopBar(),
-            Expanded(
-              child: AppRefresh(
-                onRefresh: _handleRefresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KeyedSubtree(
+                  key: const ValueKey('header_section'),
+                  child: _buildHeader(compact: _selected.isNotEmpty),
+                ),
+                SizedBox(
+                  key: const ValueKey('space_after_header'),
+                  height: _selected.isNotEmpty ? 6 : 10,
+                ),
+                KeyedSubtree(
+                  key: const ValueKey('search_bar_section'),
+                  child: _buildSearchBar(
+                    allSuggestions,
+                    isLoading: catalog.isLoading,
                   ),
+                ),
+                if (_selected.isNotEmpty) ...[
+                  const SizedBox(key: ValueKey('space_after_search'), height: 6),
+                  KeyedSubtree(
+                    key: const ValueKey('selected_ingredients_section'),
+                    child: _buildSelectedIngredientsCard(),
+                  ),
+                ],
+                const SizedBox(key: ValueKey('space_after_selected'), height: 6),
+                KeyedSubtree(
+                  key: const ValueKey('category_filter_section'),
+                  child: _buildCategoryFilterRow(),
+                ),
+                const SizedBox(key: ValueKey('space_after_categories'), height: 6),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AppRefresh(
+              onRefresh: _handleRefresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 children: [
-                  KeyedSubtree(
-                    key: const ValueKey('header_section'),
-                    child: _buildHeader(),
-                  ),
-                  const SizedBox(key: ValueKey('space_after_header'), height: 16),
-                  KeyedSubtree(
-                    key: const ValueKey('search_bar_section'),
-                    child: _buildSearchBar(allSuggestions, isLoading: catalog.isLoading),
-                  ),
-                  const SizedBox(key: ValueKey('space_after_search'), height: 16),
-                  if (_selected.isNotEmpty) ...[
-                    KeyedSubtree(
-                      key: const ValueKey('selected_ingredients_section'),
-                      child: _buildSelectedIngredientsCard(),
-                    ),
-                    const SizedBox(key: ValueKey('space_after_selected'), height: 16),
-                  ],
-                  KeyedSubtree(
-                    key: const ValueKey('category_filter_section'),
-                    child: _buildCategoryFilterRow(),
-                  ),
-                  const SizedBox(key: ValueKey('space_after_categories'), height: 16),
                   if (catalog.isLoading)
                     const Padding(
                       key: ValueKey('catalog_loading'),
@@ -1213,9 +1261,9 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
               ),
             ),
           ),
-            _buildBottomCta(isSeasoningOnly: isSeasoningOnly),
-          ],
-        ),
+          _buildBottomCta(isSeasoningOnly: isSeasoningOnly),
+        ],
+      ),
       bottomNavigationBar: widget.showBottomNav
           ? AppBottomNav(
               currentIndex: 2,

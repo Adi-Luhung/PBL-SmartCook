@@ -673,34 +673,51 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
         body: Column(
           children: [
             _buildTopBar(),
-              Expanded(
-                child: AppRefresh(
-                  onRefresh: _handleRefresh,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    children: [
-                      _buildHeadlineRow(ingredients.length),
-                      if (ingredients.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _buildIngredientsChips(ingredients),
-                      ],
-                      if (personalBudget != null && ingredients.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        _buildDietProfileBanner(
-                          dietCategory,
-                          personalBudget,
-                          profile,
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      ..._buildResults(query, recipes, personalBudget),
-                    ],
+            Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8F9FC),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Color(0xFFE2E8F0),
+                    width: 1,
                   ),
                 ),
               ),
-            ],
-          ),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeadlineRow(ingredients.length),
+                  if (ingredients.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildIngredientsChips(ingredients),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: AppRefresh(
+                onRefresh: _handleRefresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                  children: [
+                    if (personalBudget != null && ingredients.isNotEmpty) ...[
+                      _buildDietProfileBanner(
+                        dietCategory,
+                        personalBudget,
+                        profile,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    ..._buildResults(query, recipes, personalBudget),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

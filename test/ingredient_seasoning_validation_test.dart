@@ -92,6 +92,28 @@ void main() {
     );
 
     testWidgets(
+      'Hanya Bawang Goreng -> Banner muncul & tombol cari disabled',
+      (tester) async {
+        IngredientService.instance.setSelectedIngredients(['Bawang Goreng']);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: InputBahanPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bannerFinder = find.byKey(const ValueKey('seasoning_warning_banner'));
+        final searchButton = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Cari Resep'));
+
+        expect(bannerFinder, findsOneWidget);
+        expect(searchButton.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
       'Uji Bebas Overflow pada layar sempit 320dp dengan font scale besar (1.3)',
       (tester) async {
         // Set ukuran layar 320x640 (ponsel kecil)

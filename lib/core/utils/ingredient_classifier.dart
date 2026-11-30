@@ -39,7 +39,7 @@ const Set<String> kSeasoningKeywords = {
   'garam & merica',
   'garam dan merica',
 
-  // Bawang-bawangan dasar bumbu
+  // Bawang-bawangan dasar bumbu & taburan
   'bawang',
   'bawang merah',
   'bawang putih',
@@ -47,6 +47,16 @@ const Set<String> kSeasoningKeywords = {
   'bawang bombay',
   'bawang merah & putih',
   'bawang merah dan putih',
+  'bawang goreng',
+  'bawang merah goreng',
+  'bawang putih goreng',
+  'bawang putih bubuk',
+  'bawang bombai bubuk',
+  'bawang bombay bubuk',
+  'bawang prei',
+  'bawang tunggal',
+  'bawang putih tunggal',
+  'bawang kucai',
 
   // Cabai-cabaian dasar bumbu
   'cabai',
@@ -110,7 +120,7 @@ const Set<String> kSeasoningKeywords = {
   'adas',
   'kas-kas',
 
-  // Saus, Kecap & Minyak perasa
+  // Saus, Kecap & Minyak perasa/masak
   'kecap',
   'kecap manis',
   'kecap asin',
@@ -127,8 +137,59 @@ const Set<String> kSeasoningKeywords = {
   'saus teriyaki',
   'saus lada hitam',
   'saus bbq',
+  'minyak',
+  'minyak goreng',
+  'minyak kelapa',
+  'minyak sayur',
+  'minyak sawit',
+  'minyak zaitun',
+  'minyak jagung',
+  'minyak kanola',
   'minyak wijen',
   'minyak ikan',
+  'minyak bawang',
+  'minyak bawang putih',
+  'minyak cabai',
+  'chili oil',
+
+  // Sambal & Pasta Bumbu
+  'sambal',
+  'sambal terasi',
+  'sambal bajak',
+  'sambal ulek',
+  'sambal oelek',
+  'sambal matah',
+  'sambal ijo',
+  'sambal cabai',
+  'sambal cabe',
+  'sambal bawang',
+  'bumbu racik',
+  'bumbu instan',
+  'bumbu gulai',
+  'bumbu rendang',
+  'bumbu soto',
+  'bumbu rawon',
+  'bumbu kare',
+  'bumbu kari',
+  'bumbu opor',
+  'bumbu balado',
+  'bumbu halus',
+  'bumbu kuning',
+  'bumbu merah',
+  'bumbu putih',
+
+  // Taburan & Herba
+  'seledri',
+  'daun seledri',
+  'wijen',
+  'biji wijen',
+  'wijen sangrai',
+  'oregano',
+  'basil',
+  'rosemary',
+  'thyme',
+  'parsley',
+  'daun ketumbar',
 
   // Asam, terasi & fermentasi
   'terasi',
@@ -244,10 +305,23 @@ bool _matchesSeasoning(String clean) {
     return true;
   }
 
+  // 3b. Minyak beraroma bumbu (misal: "minyak bawang", "minyak bawang putih")
+  if (clean.startsWith('minyak ')) {
+    final sub = clean.substring(7).trim();
+    if (kSeasoningKeywords.contains(sub) || _matchesSeasoning(sub)) {
+      return true;
+    }
+  }
+
   // 4. Pencocokan dengan menghilangkan kata keterangan olahan umum di akhir/awal
-  // (misal: "bawang putih geprek", "jahe parut", "kunyit cincang", "serai memar")
+  // (misal: "bawang putih geprek", "jahe parut", "kunyit cincang", "serai memar", "bawang goreng")
   final stripped = clean
-      .replaceAll(RegExp(r'\b(geprek|memar|cincang|iris|parut|halus|bubuk|ruas|siung|batang)\b'), '')
+      .replaceAll(
+        RegExp(
+          r'\b(geprek|memar|cincang|iris|parut|halus|bubuk|ruas|siung|batang|lembar|butir|biji|goreng|sangrai|bakar|kering|segar|rajang|cacah|rebus|tumis)\b',
+        ),
+        '',
+      )
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
@@ -296,15 +370,25 @@ bool isSeasoning(String name, [String? category]) {
 
 /// Fungsi murni untuk memeriksa apakah daftar bahan memiliki minimal satu bahan utama.
 ///
+/// Jika [categoryLookup] diberikan, pengecekan dapat menggunakan kategori asli katalog.
 /// Mengembalikan `true` jika terdapat minimal satu bahan yang BUKAN bumbu.
 /// Mengembalikan `false` jika daftar kosong atau seluruh bahan merupakan bumbu.
-bool hasMainIngredient(Iterable<String> names) {
-  return names.any((name) => !isSeasoning(name));
+bool hasMainIngredient(
+  Iterable<String> names, [
+  Map<String, String>? categoryLookup,
+]) {
+  return names.any((name) {
+    final cat = categoryLookup?[normalizeIngredientName(name)];
+    return !isSeasoning(name, cat);
+  });
 }
 
 /// Fungsi penolong untuk memeriksa apakah bahan yang dipilih HANYA bumbu (tanpa bahan utama).
 ///
 /// Mengembalikan `true` jika daftar tidak kosong dan semua bahan adalah bumbu.
-bool isOnlySeasonings(Iterable<String> names) {
-  return names.isNotEmpty && !hasMainIngredient(names);
+bool isOnlySeasonings(
+  Iterable<String> names, [
+  Map<String, String>? categoryLookup,
+]) {
+  return names.isNotEmpty && !hasMainIngredient(names, categoryLookup);
 }

@@ -168,8 +168,8 @@ void main() {
       expect(find.text('Dada Ayam Fillet'), findsWidgets);
       expect(find.text('Bawang Putih'), findsWidgets);
 
-      // Tarik ke bawah untuk refresh
-      await tester.drag(find.text('Bahan dan Masakan'), const Offset(0, 300));
+      // Tarik ke bawah untuk refresh pada area scrollable
+      await tester.drag(find.byType(ListView), const Offset(0, 300));
       await tester.pump();
       await tester.pumpAndSettle();
 

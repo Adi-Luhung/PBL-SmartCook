@@ -98,10 +98,15 @@ void main() {
       }
     });
 
-    test('Kasus Ambigu: kata olahan atau turunan tidak keliru menjadi bumbu', () {
-      // Memuat kata bawang/bumbu tetapi merupakan bahan utama atau garnish/olahan
-      expect(isSeasoning('bawang goreng'), isFalse, reason: 'bawang goreng bukan bumbu mentah dasar');
-      expect(isSeasoning('minyak bawang putih'), isFalse, reason: 'minyak olahan tidak otomatis bumbu');
+    test('Bawang goreng dan minyak bumbu dianggap bumbu', () {
+      expect(isSeasoning('bawang goreng'), isTrue);
+      expect(isSeasoning('bawang merah goreng'), isTrue);
+      expect(isSeasoning('minyak bawang putih'), isTrue);
+      expect(isSeasoning('minyak goreng'), isTrue);
+    });
+
+    test('Kasus Olahan Bahan Utama: olahan yang memuat nama bumbu tetap bahan utama', () {
+      // Memuat kata bumbu/bawang tetapi merupakan lauk atau bahan utama
       expect(isSeasoning('kerupuk bawang'), isFalse, reason: 'kerupuk adalah makanan olahan/lauk');
       expect(isSeasoning('ayam bumbu rujak'), isFalse, reason: 'hidangan ayam adalah bahan utama');
       expect(isSeasoning('tahu cabai garam'), isFalse, reason: 'tahu adalah bahan utama');
@@ -116,6 +121,7 @@ void main() {
     test('hasMainIngredient mengembalikan false jika kosong atau hanya bumbu', () {
       expect(hasMainIngredient([]), isFalse);
       expect(hasMainIngredient(['Garam']), isFalse);
+      expect(hasMainIngredient(['Bawang Goreng']), isFalse);
       expect(hasMainIngredient(['Garam', 'Bawang Merah', 'Cabai Rawit']), isFalse);
       expect(hasMainIngredient(['Kunyit', 'Jahe', 'Lengkuas']), isFalse);
     });
