@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/bookmark_service.dart';
 import '../../core/services/cook_doc_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../auth/auth_page.dart';
 import '../explore/eksplorasi_page.dart';
 import '../home/beranda_page.dart';
 import '../input_bahan/input_bahan_page.dart';
 import '../profile/profile_page.dart';
 import '../recommendation/recommendation_page.dart';
 
-/// Shell utama setelah login: bottom nav 4 tab + IndexedStack.
-/// Tab 0: Beranda
-/// Tab 1: Eksplorasi (katalog resep umum tanpa input bahan)
-/// Tab 2: Input (Input bahan & Hasil rekomendasi resep dari bahan)
-/// Tab 3: Profil
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -30,7 +27,6 @@ class _MainShellState extends State<MainShell> {
   @override
   void reassemble() {
     super.reassemble();
-    // Hot reload (hanya saat debug): sinkron ulang data yang disimpan di singleton.
     BookmarkService.instance.loadFromServer();
     CookDocService.instance.loadFromServer();
   }
@@ -38,15 +34,32 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    // Muat bookmark milik pengguna yang baru masuk dari Supabase.
     BookmarkService.instance.loadFromServer();
     CookDocService.instance.loadFromServer();
   }
 
   void _goTo(int index) {
+    if (index == 2) {
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null) {
+        Navigator.of(context)
+            .push(
+              MaterialPageRoute(
+                builder: (_) => const AuthPage(initialIsLogin: true),
+              ),
+            )
+            .then((_) {
+          if (mounted && Supabase.instance.client.auth.currentSession != null) {
+            setState(() {
+              _index = 2;
+            });
+          }
+        });
+        return;
+      }
+    }
+
     setState(() {
-      // Jika pengguna menekan tab Input lagi saat sedang melihat hasil rekomendasi,
-      // kembalikan tampilan ke form input bahan
       if (_index == 2 && index == 2 && _showRecommendationInInput) {
         _showRecommendationInInput = false;
       }
@@ -55,6 +68,25 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openInputBahanForm() {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) {
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute(
+              builder: (_) => const AuthPage(initialIsLogin: true),
+            ),
+          )
+          .then((_) {
+        if (mounted && Supabase.instance.client.auth.currentSession != null) {
+          setState(() {
+            _showRecommendationInInput = false;
+            _index = 2;
+          });
+        }
+      });
+      return;
+    }
+
     setState(() {
       _showRecommendationInInput = false;
       _index = 2;
@@ -69,11 +101,8 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
-  /// Dipanggil setelah InputBahanPage selesai mencari di database
-  /// (hasilnya disimpan di searchQueryProvider).
   void _onSearchWithIngredients(List<String> ingredients) {
     setState(() {
-      // Tetap di tab Input (index 2), beralih ke halaman hasil rekomendasi
       _showRecommendationInInput = true;
       _index = 2;
     });
@@ -87,6 +116,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildInputTabContent() {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) {
+      return const AuthPage(initialIsLogin: true);
+    }
+
     if (_showRecommendationInInput) {
       return PopScope(
         canPop: false,
@@ -109,6 +143,7 @@ class _MainShellState extends State<MainShell> {
         });
       },
       onSearchRecipesWithIngredients: _onSearchWithIngredients,
+      onProfileTap: () => _goTo(3),
     );
   }
 
@@ -135,6 +170,7 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FC),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _goTo),
     );
