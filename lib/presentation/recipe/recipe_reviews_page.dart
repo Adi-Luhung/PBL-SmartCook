@@ -390,35 +390,39 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: List.generate(
-                            5,
-                            (index) => Icon(
-                              index <
-                                      (totalCount == 0
-                                          ? 0
-                                          : effectiveRating.round())
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              size: 18,
-                              color: const Color(0xFFF59E0B),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: List.generate(
+                              5,
+                              (index) => Icon(
+                                index <
+                                        (totalCount == 0
+                                            ? 0
+                                            : effectiveRating.round())
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 18,
+                                color: const Color(0xFFF59E0B),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Berdasarkan $totalCount ulasan pengguna',
-                          style: const TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Berdasarkan $totalCount ulasan pengguna',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF64748B),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),

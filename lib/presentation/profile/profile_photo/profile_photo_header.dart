@@ -320,13 +320,13 @@ class _ProfilePhotoHeaderState extends State<ProfilePhotoHeader> {
             Text(widget.email ?? '', style: AppTextStyles.bodyMuted),
             const SizedBox(height: 10),
             if (widget.profile?.gender != null || widget.profile?.age != null)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
                 children: [
                   if (widget.profile?.gender != null)
                     _InfoPill(label: widget.profile!.gender!),
-                  if (widget.profile?.gender != null && widget.profile?.age != null)
-                    const SizedBox(width: 10),
                   if (widget.profile?.age != null)
                     _InfoPill(label: '${widget.profile!.age} Tahun'),
                 ],

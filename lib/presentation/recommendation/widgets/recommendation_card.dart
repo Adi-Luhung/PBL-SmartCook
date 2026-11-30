@@ -125,8 +125,10 @@ class RecommendationCard extends StatelessWidget {
               Positioned(
                 top: 12,
                 left: 12,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                right: 56,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -165,8 +167,7 @@ class RecommendationCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (diet != null) ...[
-                      const SizedBox(width: 6),
+                    if (diet != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -216,7 +217,6 @@ class RecommendationCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -338,9 +338,11 @@ class RecommendationCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 10,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(

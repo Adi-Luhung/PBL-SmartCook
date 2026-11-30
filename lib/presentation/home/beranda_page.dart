@@ -245,13 +245,17 @@ class BerandaPage extends ConsumerWidget {
                                         color: Color(0xFF2563EB),
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        'Sesuai kebutuhan ≤ $personalBudget kkal/porsi',
-                                        style: const TextStyle(
-                                          fontFamily: AppTextStyles.fontFamily,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF1E40AF),
+                                      Flexible(
+                                        child: Text(
+                                          'Sesuai kebutuhan ≤ $personalBudget kkal/porsi',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: AppTextStyles.fontFamily,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF1E40AF),
+                                          ),
                                         ),
                                       ),
                                     ],

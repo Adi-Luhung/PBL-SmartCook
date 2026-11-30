@@ -214,19 +214,23 @@ class _LoginFormState extends State<LoginForm> {
               ),
             ),
             const SizedBox(width: 10),
-            GestureDetector(
-              onTap: () => setState(() => _rememberMe = !_rememberMe),
-              child: const Text(
-                'Ingat Saya',
-                style: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF475569),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _rememberMe = !_rememberMe),
+                child: const Text(
+                  'Ingat Saya',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF475569),
+                  ),
                 ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: _openForgotPassword,
               child: const Text(
