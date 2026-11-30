@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/ingredient_classifier.dart';
 
 /// Model representasi item saran bahan.
 class IngredientSuggestion {
@@ -908,19 +909,19 @@ class _SuggestionTile extends StatelessWidget {
             ),
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
             Icon(
               item.isSelected
                   ? Icons.check_circle_rounded
                   : Icons.restaurant_outlined,
-              size: 18,
+              size: 17,
               color: item.isSelected
                   ? const Color(0xFF00B074)
                   : const Color(0xFF94A3B8),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Text.rich(
                 TextSpan(children: spans),
@@ -928,12 +929,37 @@ class _SuggestionTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
+            if (isSeasoning(item.name, item.category))
+              Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: const Color(0xFFFDE68A),
+                    width: 0.8,
+                  ),
+                ),
+                child: const Text(
+                  'Bumbu',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
             if (item.isSelected)
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2.5,
+                  horizontal: 6,
+                  vertical: 2,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFD1FAE5),
@@ -948,15 +974,15 @@ class _SuggestionTile extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.check,
-                      size: 12,
+                      size: 11,
                       color: Color(0xFF065F46),
                     ),
-                    SizedBox(width: 3),
+                    SizedBox(width: 2),
                     Text(
                       'Dipilih',
                       style: TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF065F46),
                       ),
