@@ -10,6 +10,7 @@ import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/confirm_search_dialog.dart';
+import 'widgets/ingredient_autocomplete_input.dart';
 
 class _IngredientItem {
   const _IngredientItem({
@@ -338,17 +339,17 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       );
   }
 
-  Future<void> _addTyped() async {
-    final text = _searchController.text.trim();
+  Future<void> _addTyped([String? manualName]) async {
+    final text = (manualName ?? _searchController.text).trim();
     if (text.isEmpty) return;
     try {
       final hit = await ref.read(recipeRepositoryProvider).findIngredient(text);
       if (!mounted) return;
-      if (hit == null) {
-        _showNotification('Bahan "$text" tidak dikenali.', isError: true);
+      final name = hit != null ? titleCase(hit.name) : titleCase(text);
+      if (_selected.contains(name)) {
+        _showNotification('$name sudah ada di daftar bahan terpilih.');
         return;
       }
-      final name = titleCase(hit.name);
       setState(() {
         _selected.add(name);
         IngredientService.instance.setSelectedIngredients(_selected.toList());
@@ -356,9 +357,17 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       _searchController.clear();
       _showNotification('Ditambahkan: $name');
     } catch (_) {
-      if (mounted) {
-        _showNotification('Gagal mencari bahan. Periksa koneksi.', isError: true);
+      final name = titleCase(text);
+      if (_selected.contains(name)) {
+        _showNotification('$name sudah ada di daftar bahan terpilih.');
+        return;
       }
+      setState(() {
+        _selected.add(name);
+        IngredientService.instance.setSelectedIngredients(_selected.toList());
+      });
+      _searchController.clear();
+      _showNotification('Ditambahkan: $name');
     }
   }
 
@@ -499,51 +508,23 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
-      ),
-      child: TextField(
-        controller: _searchController,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _addTyped(),
-        style: const TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: 14,
-          color: Color(0xFF1F2937),
-        ),
-        decoration: InputDecoration(
-          hintText: 'Ketik nama bahan anda, misalnya telur',
-          hintStyle: const TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13.5,
-            color: Color(0xFF9CA3AF),
-          ),
-          prefixIcon: const Icon(
-            Icons.search,
-            size: 22,
-            color: Color(0xFF9CA3AF),
-          ),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(
-                    Icons.close,
-                    size: 18,
-                    color: Color(0xFF9CA3AF),
-                  ),
-                  onPressed: () => _searchController.clear(),
-                )
-              : null,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 12,
-          ),
-        ),
-      ),
+  Widget _buildSearchBar(
+    List<IngredientSuggestion> suggestions, {
+    bool isLoading = false,
+  }) {
+    return IngredientAutocompleteInput(
+      controller: _searchController,
+      allIngredients: suggestions,
+      selectedIngredients: _selected,
+      isLoading: isLoading,
+      onIngredientSelected: (name) {
+        final wasSelected = _selected.contains(name);
+        _toggleIngredient(name);
+        _showNotification(
+          wasSelected ? 'Dihapus: $name' : 'Ditambahkan: $name',
+        );
+      },
+      onManualAdd: (typed) => _addTyped(typed),
     );
   }
 
@@ -1003,6 +984,30 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       error: (_, _) => _fallbackIngredientsByCategory,
     );
 
+    final allSuggestions = <IngredientSuggestion>[];
+    if (catalog.hasValue && catalog.value != null) {
+      for (final item in catalog.value!) {
+        allSuggestions.add(
+          IngredientSuggestion(
+            name: titleCase(item.name),
+            category: item.category,
+            imageUrl: item.imageUrl,
+          ),
+        );
+      }
+    } else {
+      for (final entry in _fallbackIngredientsByCategory.entries) {
+        for (final item in entry.value) {
+          allSuggestions.add(
+            IngredientSuggestion(
+              name: item.name,
+              category: entry.key,
+            ),
+          );
+        }
+      }
+    }
+
     final currentItems = categoryMap[_activeCategory] ?? [];
     final displayedItems = currentItems.where((item) {
       if (_searchQuery.isNotEmpty &&
@@ -1024,26 +1029,45 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   vertical: 12,
                 ),
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 16),
-                  _buildSearchBar(),
-                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: const ValueKey('header_section'),
+                    child: _buildHeader(),
+                  ),
+                  const SizedBox(key: ValueKey('space_after_header'), height: 16),
+                  KeyedSubtree(
+                    key: const ValueKey('search_bar_section'),
+                    child: _buildSearchBar(allSuggestions, isLoading: catalog.isLoading),
+                  ),
+                  const SizedBox(key: ValueKey('space_after_search'), height: 16),
                   if (_selected.isNotEmpty) ...[
-                    _buildSelectedIngredientsCard(),
-                    const SizedBox(height: 16),
+                    KeyedSubtree(
+                      key: const ValueKey('selected_ingredients_section'),
+                      child: _buildSelectedIngredientsCard(),
+                    ),
+                    const SizedBox(key: ValueKey('space_after_selected'), height: 16),
                   ],
-                  _buildCategoryFilterRow(),
-                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: const ValueKey('category_filter_section'),
+                    child: _buildCategoryFilterRow(),
+                  ),
+                  const SizedBox(key: ValueKey('space_after_categories'), height: 16),
                   if (catalog.isLoading)
                     const Padding(
+                      key: ValueKey('catalog_loading'),
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (displayedItems.isEmpty)
-                    _buildEmptyState()
+                    KeyedSubtree(
+                      key: const ValueKey('empty_state'),
+                      child: _buildEmptyState(),
+                    )
                   else
-                    _buildIngredientsGrid(displayedItems),
-                  const SizedBox(height: 16),
+                    KeyedSubtree(
+                      key: const ValueKey('ingredients_grid'),
+                      child: _buildIngredientsGrid(displayedItems),
+                    ),
+                  const SizedBox(key: ValueKey('space_bottom'), height: 16),
                 ],
               ),
             ),
