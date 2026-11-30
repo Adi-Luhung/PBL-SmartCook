@@ -7,6 +7,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -36,6 +37,21 @@ class BerandaPage extends ConsumerWidget {
   final ValueChanged<int> onNavigate;
   final ValueChanged<String> onSearchRecipes;
 
+  Future<void> _handleRefresh(WidgetRef ref) async {
+    ref.invalidate(featuredRecipesProvider);
+    ref.invalidate(profileProvider);
+    ref.invalidate(recommendationsProvider);
+    try {
+      await Future.wait([
+        ref.read(featuredRecipesProvider.future),
+        ref.read(profileProvider.future),
+        BookmarkService.instance.loadFromServer(),
+      ]);
+    } catch (_) {
+      rethrow;
+    }
+  }
+
   void _openRecipeDetail(BuildContext context, int recipeId) {
     Navigator.push(
       context,
@@ -43,7 +59,7 @@ class BerandaPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildTopBar() {
+  Widget _buildTopBar(WidgetRef ref) {
     return Container(
       color: Colors.white,
       child: SafeArea(
@@ -78,13 +94,19 @@ class BerandaPage extends ConsumerWidget {
                   ],
                 ),
               ),
-              InkWell(
-                onTap: () => onNavigate(3),
-                borderRadius: BorderRadius.circular(20),
-                child: const Tooltip(
-                  message: 'Profil',
-                  child: ProfileAvatar(radius: 18, iconSize: 20),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppWebRefreshButton(onRefresh: () => _handleRefresh(ref)),
+                  InkWell(
+                    onTap: () => onNavigate(3),
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Tooltip(
+                      message: 'Profil',
+                      child: ProfileAvatar(radius: 18, iconSize: 20),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -172,11 +194,14 @@ class BerandaPage extends ConsumerWidget {
           backgroundColor: const Color(0xFFF8F9FC),
           body: Column(
             children: [
-              _buildTopBar(),
+              _buildTopBar(ref),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
+                child: AppRefresh(
+                  onRefresh: () => _handleRefresh(ref),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    children: [
                     const Text(
                       'Halo, Mau Masak Apa?',
                       style: TextStyle(
@@ -327,6 +352,7 @@ class BerandaPage extends ConsumerWidget {
                   ],
                 ),
               ),
+            ),
             ],
           ),
         );

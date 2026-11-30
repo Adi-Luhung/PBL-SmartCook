@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/services/bookmark_service.dart';
 import '../../core/services/cook_doc_service.dart';
 import '../../core/services/keep_screen_on_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -52,6 +54,30 @@ class DetailResepPage extends ConsumerWidget {
   final int? recipeId;
   final Map<String, String>? ingredientQuantities;
   final Widget? extraContent;
+
+  Future<void> _handleRefresh(WidgetRef ref) async {
+    final futures = <Future<dynamic>>[];
+    if (recipeId != null) {
+      ref.invalidate(recipeReviewsProvider(recipeId!));
+      ref.invalidate(recipeDetailProvider(recipeId!));
+      futures.add(
+        () async {
+          try {
+            await ref.read(recipeReviewsProvider(recipeId!).future);
+          } catch (_) {}
+        }(),
+      );
+      futures.add(
+        () async {
+          try {
+            await ref.read(recipeDetailProvider(recipeId!).future);
+          } catch (_) {}
+        }(),
+      );
+    }
+    futures.add(BookmarkService.instance.loadFromServer());
+    await Future.wait(futures);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,25 +159,34 @@ class DetailResepPage extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ProfilePage()),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Tooltip(
-                      message: 'Profil',
-                      child: ProfileAvatar(radius: 18, iconSize: 20),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppWebRefreshButton(onRefresh: () => _handleRefresh(ref)),
+                      InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ProfilePage()),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: const Tooltip(
+                          message: 'Profil',
+                          child: ProfileAvatar(radius: 18, iconSize: 20),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: AppRefresh(
+                onRefresh: () => _handleRefresh(ref),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   _buildHeroCard(),
                   const SizedBox(height: 20),
@@ -261,6 +296,7 @@ class DetailResepPage extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
           ],
         ),
       ),

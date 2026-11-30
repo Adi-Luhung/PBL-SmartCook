@@ -7,6 +7,7 @@ import '../../core/services/cook_doc_service.dart';
 import '../../core/services/ingredient_service.dart';
 import '../../core/services/keep_screen_on_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -73,6 +74,30 @@ class _DetailPanduanMasakPageState
   final Set<String> _toggledAvailable = {};
   final Set<String> _toggledUnavailable = {};
   bool _showPerPortionNutrition = true;
+
+  Future<void> _handleRefresh() async {
+    final futures = <Future<dynamic>>[];
+    if (widget.recipeId != null) {
+      ref.invalidate(recipeReviewsProvider(widget.recipeId!));
+      ref.invalidate(recipeDetailProvider(widget.recipeId!));
+      futures.add(
+        () async {
+          try {
+            await ref.read(recipeReviewsProvider(widget.recipeId!).future);
+          } catch (_) {}
+        }(),
+      );
+      futures.add(
+        () async {
+          try {
+            await ref.read(recipeDetailProvider(widget.recipeId!).future);
+          } catch (_) {}
+        }(),
+      );
+    }
+    futures.add(BookmarkService.instance.loadFromServer());
+    await Future.wait(futures);
+  }
 
   static String _n(double v) => v.round().toString().replaceAllMapped(
         RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -407,22 +432,28 @@ class _DetailPanduanMasakPageState
               ),
             ],
           ),
-          InkWell(
-            onTap: () async {
-              KeepScreenOnService.instance.disable(source: 'Navigasi ke Profile');
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProfilePage()),
-              );
-              if (mounted) {
-                KeepScreenOnService.instance.enable(source: 'Kembali dari Profile');
-              }
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: const Tooltip(
-              message: 'Profil',
-              child: ProfileAvatar(radius: 18, iconSize: 20),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppWebRefreshButton(onRefresh: _handleRefresh),
+              InkWell(
+                onTap: () async {
+                  KeepScreenOnService.instance.disable(source: 'Navigasi ke Profile');
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                  );
+                  if (mounted) {
+                    KeepScreenOnService.instance.enable(source: 'Kembali dari Profile');
+                  }
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -2194,50 +2225,54 @@ class _DetailPanduanMasakPageState
           children: [
             _buildHeader(context),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                children: [
-                  _buildHeroCard(),
-                  const SizedBox(height: 16),
-                  _buildPortionsAndCaloriesCard(),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Perkiraan Gizi',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
+              child: AppRefresh(
+                onRefresh: _handleRefresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  children: [
+                    _buildHeroCard(),
+                    const SizedBox(height: 16),
+                    _buildPortionsAndCaloriesCard(),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Perkiraan Gizi',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Estimasi kandungan nutrisi berdasarkan bahan resep',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF64748B),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Estimasi kandungan nutrisi berdasarkan bahan resep',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildNutritionCard(),
-                  const SizedBox(height: 16),
-                  _buildAvailabilitySummaryBanner(
-                    availableCount,
-                    unavailableCount,
-                    totalCount,
-                    percent,
-                  ),
-                  const SizedBox(height: 24),
-                  _buildIngredientsSection(),
-                  const SizedBox(height: 24),
-                  _buildStepsSection(),
-                  if (widget.showReviews) ...[
+                    const SizedBox(height: 10),
+                    _buildNutritionCard(),
+                    const SizedBox(height: 16),
+                    _buildAvailabilitySummaryBanner(
+                      availableCount,
+                      unavailableCount,
+                      totalCount,
+                      percent,
+                    ),
                     const SizedBox(height: 24),
-                    _buildReviewsSection(),
+                    _buildIngredientsSection(),
+                    const SizedBox(height: 24),
+                    _buildStepsSection(),
+                    if (widget.showReviews) ...[
+                      const SizedBox(height: 24),
+                      _buildReviewsSection(),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             _buildBottomBar(),

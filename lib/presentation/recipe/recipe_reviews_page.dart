@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../recommendation/cooking_rating_page.dart';
@@ -37,6 +38,22 @@ class RecipeReviewsPage extends ConsumerStatefulWidget {
 
 class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
   int? _selectedStar;
+
+  Future<void> _handleRefresh() async {
+    final futures = <Future<dynamic>>[];
+    if (widget.recipeId != null) {
+      ref.invalidate(recipeReviewsProvider(widget.recipeId!));
+      futures.add(
+        () async {
+          try {
+            await ref.read(recipeReviewsProvider(widget.recipeId!).future);
+          } catch (_) {}
+        }(),
+      );
+    }
+    futures.add(CookDocService.instance.loadFromServer());
+    await Future.wait(futures);
+  }
 
   String _resolveReviewerName(
     RecipeReview review,
@@ -321,6 +338,10 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
             color: Color(0xFF0F172A),
           ),
         ),
+        actions: [
+          AppWebRefreshButton(onRefresh: _handleRefresh),
+          const SizedBox(width: 8),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
@@ -329,8 +350,11 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      body: AppRefresh(
+        onRefresh: _handleRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -695,6 +719,7 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
             }),
         ],
       ),
+    ),
     );
   }
 }

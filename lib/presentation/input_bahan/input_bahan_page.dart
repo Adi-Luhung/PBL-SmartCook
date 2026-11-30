@@ -7,6 +7,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/ingredient_classifier.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -303,6 +304,13 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     super.dispose();
   }
 
+  Future<void> _handleRefresh() async {
+    ref.invalidate(ingredientCatalogProvider);
+    try {
+      await ref.read(ingredientCatalogProvider.future);
+    } catch (_) {}
+  }
+
   void _toggleIngredient(String name) {
     setState(() {
       if (_selected.contains(name)) {
@@ -466,13 +474,19 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   ],
                 ),
               ),
-              InkWell(
-                onTap: _openProfile,
-                borderRadius: BorderRadius.circular(20),
-                child: const Tooltip(
-                  message: 'Profil',
-                  child: ProfileAvatar(radius: 18, iconSize: 20),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppWebRefreshButton(onRefresh: _handleRefresh),
+                  InkWell(
+                    onTap: _openProfile,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Tooltip(
+                      message: 'Profil',
+                      child: ProfileAvatar(radius: 18, iconSize: 20),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1147,11 +1161,14 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         children: [
           _buildTopBar(),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
+              child: AppRefresh(
+                onRefresh: _handleRefresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 children: [
                   KeyedSubtree(
                     key: const ValueKey('header_section'),
@@ -1195,6 +1212,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                 ],
               ),
             ),
+          ),
             _buildBottomCta(isSeasoningOnly: isSeasoningOnly),
           ],
         ),
