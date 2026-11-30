@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/env.dart';
 import 'core/services/profile_photo_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/app_refresh.dart';
 import 'presentation/auth/missing_config_page.dart';
 import 'presentation/splash/splash_screen.dart';
 
@@ -31,6 +32,7 @@ class SmartCookApp extends StatelessWidget {
       title: 'SmartCook',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      scrollBehavior: const AppScrollBehavior(),
       home: Env.isConfigured ? const SplashScreen() : const MissingConfigPage(),
     );
   }

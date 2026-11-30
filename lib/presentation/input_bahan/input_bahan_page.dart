@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/ingredient_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/ingredient_classifier.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/confirm_search_dialog.dart';
+import 'widgets/ingredient_autocomplete_input.dart';
 
 class _IngredientItem {
   const _IngredientItem({
@@ -301,6 +304,13 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     super.dispose();
   }
 
+  Future<void> _handleRefresh() async {
+    ref.invalidate(ingredientCatalogProvider);
+    try {
+      await ref.read(ingredientCatalogProvider.future);
+    } catch (_) {}
+  }
+
   void _toggleIngredient(String name) {
     setState(() {
       if (_selected.contains(name)) {
@@ -338,17 +348,17 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       );
   }
 
-  Future<void> _addTyped() async {
-    final text = _searchController.text.trim();
+  Future<void> _addTyped([String? manualName]) async {
+    final text = (manualName ?? _searchController.text).trim();
     if (text.isEmpty) return;
     try {
       final hit = await ref.read(recipeRepositoryProvider).findIngredient(text);
       if (!mounted) return;
-      if (hit == null) {
-        _showNotification('Bahan "$text" tidak dikenali.', isError: true);
+      final name = hit != null ? titleCase(hit.name) : titleCase(text);
+      if (_selected.contains(name)) {
+        _showNotification('$name sudah ada di daftar bahan terpilih.');
         return;
       }
-      final name = titleCase(hit.name);
       setState(() {
         _selected.add(name);
         IngredientService.instance.setSelectedIngredients(_selected.toList());
@@ -356,9 +366,17 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       _searchController.clear();
       _showNotification('Ditambahkan: $name');
     } catch (_) {
-      if (mounted) {
-        _showNotification('Gagal mencari bahan. Periksa koneksi.', isError: true);
+      final name = titleCase(text);
+      if (_selected.contains(name)) {
+        _showNotification('$name sudah ada di daftar bahan terpilih.');
+        return;
       }
+      setState(() {
+        _selected.add(name);
+        IngredientService.instance.setSelectedIngredients(_selected.toList());
+      });
+      _searchController.clear();
+      _showNotification('Ditambahkan: $name');
     }
   }
 
@@ -402,6 +420,13 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
   void _showSearchConfirmation() {
     if (_selected.isEmpty) {
       _showNotification('Pilih minimal satu bahan dulu.', isError: true);
+      return;
+    }
+    if (!hasMainIngredient(_selected)) {
+      _showNotification(
+        'Tambahkan minimal satu bahan utama, tidak hanya bumbu.',
+        isError: true,
+      );
       return;
     }
     showDialog(
@@ -456,13 +481,19 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   ],
                 ),
               ),
-              InkWell(
-                onTap: _openProfile,
-                borderRadius: BorderRadius.circular(20),
-                child: const Tooltip(
-                  message: 'Profil',
-                  child: ProfileAvatar(radius: 18, iconSize: 20),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppWebRefreshButton(onRefresh: _handleRefresh),
+                  InkWell(
+                    onTap: _openProfile,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Tooltip(
+                      message: 'Profil',
+                      child: ProfileAvatar(radius: 18, iconSize: 20),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -471,7 +502,19 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({bool compact = false}) {
+    if (compact) {
+      return const Text(
+        'Bahan dan Masakan',
+        style: TextStyle(
+          fontFamily: AppTextStyles.fontFamily,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF111827),
+          letterSpacing: -0.2,
+        ),
+      );
+    }
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -479,71 +522,43 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           'Bahan dan Masakan',
           style: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             color: Color(0xFF111827),
             letterSpacing: -0.3,
           ),
         ),
-        SizedBox(height: 4),
+        SizedBox(height: 2),
         Text(
           'Pilih bahan makanan yang tersedia, kami temukan resep lezat untukmu.',
           style: TextStyle(
             fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13,
+            fontSize: 12.5,
             color: Color(0xFF6B7280),
-            height: 1.35,
+            height: 1.3,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
-      ),
-      child: TextField(
-        controller: _searchController,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => _addTyped(),
-        style: const TextStyle(
-          fontFamily: AppTextStyles.fontFamily,
-          fontSize: 14,
-          color: Color(0xFF1F2937),
-        ),
-        decoration: InputDecoration(
-          hintText: 'Ketik nama bahan anda, misalnya telur',
-          hintStyle: const TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13.5,
-            color: Color(0xFF9CA3AF),
-          ),
-          prefixIcon: const Icon(
-            Icons.search,
-            size: 22,
-            color: Color(0xFF9CA3AF),
-          ),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(
-                    Icons.close,
-                    size: 18,
-                    color: Color(0xFF9CA3AF),
-                  ),
-                  onPressed: () => _searchController.clear(),
-                )
-              : null,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 12,
-          ),
-        ),
-      ),
+  Widget _buildSearchBar(
+    List<IngredientSuggestion> suggestions, {
+    bool isLoading = false,
+  }) {
+    return IngredientAutocompleteInput(
+      controller: _searchController,
+      allIngredients: suggestions,
+      selectedIngredients: _selected,
+      isLoading: isLoading,
+      onIngredientSelected: (name) {
+        final wasSelected = _selected.contains(name);
+        _toggleIngredient(name);
+        _showNotification(
+          wasSelected ? 'Dihapus: $name' : 'Ditambahkan: $name',
+        );
+      },
+      onManualAdd: (typed) => _addTyped(typed),
     );
   }
 
@@ -564,17 +579,21 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
             ),
             borderRadius: BorderRadius.circular(16),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: [
-                  const Text(
-                    'BAHAN TERPILIH',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: Color(0xFF1E293B),
+                  const Flexible(
+                    child: Text(
+                      'BAHAN TERPILIH',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: Color(0xFF1E293B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -591,7 +610,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       '${_selected.length}',
                       style: const TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF065F46),
                       ),
@@ -603,7 +622,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     color: const Color(0xFF6B7280),
-                    size: 22,
+                    size: 20,
                   ),
                 ],
               ),
@@ -611,65 +630,75 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           ),
           if (_isSelectedIngredientsExpanded) ...[
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _selected.map((item) {
-                  return Container(
-                    padding: const EdgeInsets.only(
-                      left: 12,
-                      right: 6,
-                      top: 6,
-                      bottom: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFF00B074),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item,
-                          style: const TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0E6E4E),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 75),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _selected.map((item) {
+                      return Container(
+                        padding: const EdgeInsets.only(
+                          left: 10,
+                          right: 6,
+                          top: 4,
+                          bottom: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: const Color(0xFF00B074),
+                            width: 1.2,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        GestureDetector(
-                          onTap: () => _removeIngredient(item),
-                          child: const Icon(
-                            Icons.close,
-                            size: 16,
-                            color: Color(0xFF0E6E4E),
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item,
+                              style: const TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0E6E4E),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            GestureDetector(
+                              key: ValueKey('remove_selected_$item'),
+                              onTap: () => _removeIngredient(item),
+                              child: const Icon(
+                                Icons.close,
+                                size: 15,
+                                color: Color(0xFF0E6E4E),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${_selected.length} bahan aktif dipilih',
-                    style: const TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      color: Color(0xFF9CA3AF),
+                  Expanded(
+                    child: Text(
+                      '${_selected.length} bahan aktif dipilih',
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 11.5,
+                        color: Color(0xFF9CA3AF),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   InkWell(
@@ -680,7 +709,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                       children: [
                         Icon(
                           Icons.delete_outline,
-                          size: 16,
+                          size: 15,
                           color: Color(0xFF6B7280),
                         ),
                         SizedBox(width: 4),
@@ -688,7 +717,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                           'Hapus Semua',
                           style: TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                             color: Color(0xFF6B7280),
                           ),
@@ -945,9 +974,108 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     );
   }
 
-  Widget _buildBottomCta() {
+  Widget _buildSeasoningWarningBanner() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      key: const ValueKey('seasoning_warning_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFFDE68A),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: Color(0xFFD97706),
+                ),
+              ),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Tambahkan minimal satu bahan utama (misalnya ayam, telur, tahu, atau sayur), tidak hanya bumbu.',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF92400E),
+                    height: 1.3,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _buildQuickAddChip('Ayam'),
+              _buildQuickAddChip('Telur'),
+              _buildQuickAddChip('Tahu'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickAddChip(String name) {
+    return InkWell(
+      key: ValueKey('quick_add_${name.toLowerCase()}'),
+      onTap: () => _toggleIngredient(name),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: const Color(0xFFFCD34D),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.add,
+              size: 13,
+              color: Color(0xFFB45309),
+            ),
+            const SizedBox(width: 3),
+            Text(
+              name,
+              style: const TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF92400E),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomCta({required bool isSeasoningOnly}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -958,38 +1086,52 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           ),
         ],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: ElevatedButton(
-          onPressed: _searching ? null : _showSearchConfirmation,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF08543D),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isSeasoningOnly) ...[
+            _buildSeasoningWarningBanner(),
+            const SizedBox(height: 6),
+          ],
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: (_searching || isSeasoningOnly)
+                  ? null
+                  : _showSearchConfirmation,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF08543D),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: _searching
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Cari Resep',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
             ),
           ),
-          child: _searching
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text(
-                  'Cari Resep',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-        ),
+        ],
       ),
     );
   }
@@ -1002,6 +1144,40 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       loading: () => _fallbackIngredientsByCategory,
       error: (_, _) => _fallbackIngredientsByCategory,
     );
+
+    final allSuggestions = <IngredientSuggestion>[];
+    if (catalog.hasValue && catalog.value != null) {
+      for (final item in catalog.value!) {
+        allSuggestions.add(
+          IngredientSuggestion(
+            name: titleCase(item.name),
+            category: item.category,
+            imageUrl: item.imageUrl,
+          ),
+        );
+      }
+    } else {
+      for (final entry in _fallbackIngredientsByCategory.entries) {
+        for (final item in entry.value) {
+          allSuggestions.add(
+            IngredientSuggestion(
+              name: item.name,
+              category: entry.key,
+            ),
+          );
+        }
+      }
+    }
+
+    final categoryByName = <String, String>{};
+    for (final s in allSuggestions) {
+      if (s.category != null) {
+        categoryByName[normalizeIngredientName(s.name)] = s.category!;
+      }
+    }
+
+    final isSeasoningOnly =
+        _selected.isNotEmpty && !hasMainIngredient(_selected, categoryByName);
 
     final currentItems = categoryMap[_activeCategory] ?? [];
     final displayedItems = currentItems.where((item) {
@@ -1017,39 +1193,77 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       body: Column(
         children: [
           _buildTopBar(),
-            Expanded(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KeyedSubtree(
+                  key: const ValueKey('header_section'),
+                  child: _buildHeader(compact: _selected.isNotEmpty),
+                ),
+                SizedBox(
+                  key: const ValueKey('space_after_header'),
+                  height: _selected.isNotEmpty ? 6 : 10,
+                ),
+                KeyedSubtree(
+                  key: const ValueKey('search_bar_section'),
+                  child: _buildSearchBar(
+                    allSuggestions,
+                    isLoading: catalog.isLoading,
+                  ),
+                ),
+                if (_selected.isNotEmpty) ...[
+                  const SizedBox(key: ValueKey('space_after_search'), height: 6),
+                  KeyedSubtree(
+                    key: const ValueKey('selected_ingredients_section'),
+                    child: _buildSelectedIngredientsCard(),
+                  ),
+                ],
+                const SizedBox(key: ValueKey('space_after_selected'), height: 6),
+                KeyedSubtree(
+                  key: const ValueKey('category_filter_section'),
+                  child: _buildCategoryFilterRow(),
+                ),
+                const SizedBox(key: ValueKey('space_after_categories'), height: 6),
+              ],
+            ),
+          ),
+          Expanded(
+            child: AppRefresh(
+              onRefresh: _handleRefresh,
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 12,
+                  vertical: 4,
                 ),
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 16),
-                  _buildSearchBar(),
-                  const SizedBox(height: 16),
-                  if (_selected.isNotEmpty) ...[
-                    _buildSelectedIngredientsCard(),
-                    const SizedBox(height: 16),
-                  ],
-                  _buildCategoryFilterRow(),
-                  const SizedBox(height: 16),
                   if (catalog.isLoading)
                     const Padding(
+                      key: ValueKey('catalog_loading'),
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (displayedItems.isEmpty)
-                    _buildEmptyState()
+                    KeyedSubtree(
+                      key: const ValueKey('empty_state'),
+                      child: _buildEmptyState(),
+                    )
                   else
-                    _buildIngredientsGrid(displayedItems),
-                  const SizedBox(height: 16),
+                    KeyedSubtree(
+                      key: const ValueKey('ingredients_grid'),
+                      child: _buildIngredientsGrid(displayedItems),
+                    ),
+                  const SizedBox(key: ValueKey('space_bottom'), height: 16),
                 ],
               ),
             ),
-            _buildBottomCta(),
-          ],
-        ),
+          ),
+          _buildBottomCta(isSeasoningOnly: isSeasoningOnly),
+        ],
+      ),
       bottomNavigationBar: widget.showBottomNav
           ? AppBottomNav(
               currentIndex: 2,

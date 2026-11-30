@@ -10,6 +10,7 @@ import '../../core/services/profile_photo_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
@@ -22,6 +23,15 @@ import 'saved_recipes_page.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
+
+  Future<void> _handleRefresh(WidgetRef ref) async {
+    ref.invalidate(profileProvider);
+    await Future.wait([
+      ref.read(profileProvider.future).catchError((_) => null),
+      BookmarkService.instance.loadFromServer(),
+      CookDocService.instance.loadFromServer(),
+    ]);
+  }
 
   Future<void> _logout(WidgetRef ref) async {
     ref.read(searchQueryProvider.notifier).clear();
@@ -175,55 +185,59 @@ class ProfilePage extends ConsumerWidget {
         return Scaffold(
           backgroundColor: AppColors.background,
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              children: [
-                ProfilePhotoHeader(profile: profile, email: email),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatPill(
-                        label: 'Masakan Dibuat',
-                        value: '$cookCount',
+            child: AppRefresh(
+              onRefresh: () => _handleRefresh(ref),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                children: [
+                  ProfilePhotoHeader(profile: profile, email: email),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatPill(
+                          label: 'Masakan Dibuat',
+                          value: '$cookCount',
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatPill(
-                        label: 'Resep Disimpan',
-                        value: '$savedCount',
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatPill(
+                          label: 'Resep Disimpan',
+                          value: '$savedCount',
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  _HealthCard(profile: profile),
+                  const SizedBox(height: 20),
+                  const _SavedRecipesSection(),
+                  const SizedBox(height: 20),
+                  const _CookDocSection(),
+                  const SizedBox(height: 28),
+                  AppButton(
+                    label: 'Ganti Akun',
+                    variant: AppButtonVariant.outline,
+                    icon: Icons.swap_horiz_rounded,
+                    onPressed: () => _confirmLogout(
+                      context,
+                      ref,
+                      isSwitchAccount: true,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                _HealthCard(profile: profile),
-                const SizedBox(height: 20),
-                const _SavedRecipesSection(),
-                const SizedBox(height: 20),
-                const _CookDocSection(),
-                const SizedBox(height: 28),
-                AppButton(
-                  label: 'Ganti Akun',
-                  variant: AppButtonVariant.outline,
-                  icon: Icons.swap_horiz_rounded,
-                  onPressed: () => _confirmLogout(
-                    context,
-                    ref,
-                    isSwitchAccount: true,
                   ),
-                ),
-                const SizedBox(height: 12),
-                _LogoutButton(
-                  onPressed: () => _confirmLogout(
-                    context,
-                    ref,
-                    isSwitchAccount: false,
+                  const SizedBox(height: 12),
+                  _LogoutButton(
+                    onPressed: () => _confirmLogout(
+                      context,
+                      ref,
+                      isSwitchAccount: false,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
+                  const SizedBox(height: 16),
+                ],
+              ),
             ),
           ),
         );
@@ -317,10 +331,11 @@ class _HealthCard extends ConsumerWidget {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
+                onPressed: () async {
+                  await Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const EditProfilePage()),
                   );
+                  ref.invalidate(profileProvider);
                 },
                 icon: const Icon(Icons.edit_outlined, size: 14),
                 label: const Text('Ubah'),

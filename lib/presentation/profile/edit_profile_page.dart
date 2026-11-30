@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_refresh.dart';
+import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/profile_header.dart';
 
@@ -67,20 +69,31 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   int _activityIndex = 1;
   bool _saving = false;
 
+  void _populateFromProfile(UserProfile? p) {
+    if (p == null) return;
+    _nameController.text = p.fullName ?? '';
+    if (p.gender != null) _gender = p.gender!;
+    if (p.age != null) _age = p.age!;
+    if (p.heightCm != null) _height = p.heightCm!.round();
+    if (p.weightKg != null) _weight = p.weightKg!.round();
+    if (p.activityLevel != null) {
+      _activityIndex = p.activityLevel!.clamp(0, _activities.length - 1);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    // Isi formulir dengan profil yang sudah tersimpan (kalau ada).
-    final p = ref.read(profileProvider).value;
-    if (p != null) {
-      _nameController.text = p.fullName ?? '';
-      if (p.gender != null) _gender = p.gender!;
-      if (p.age != null) _age = p.age!;
-      if (p.heightCm != null) _height = p.heightCm!.round();
-      if (p.weightKg != null) _weight = p.weightKg!.round();
-      if (p.activityLevel != null) {
-        _activityIndex = p.activityLevel!.clamp(0, _activities.length - 1);
-      }
+    _populateFromProfile(ref.read(profileProvider).value);
+  }
+
+  Future<void> _handleRefresh() async {
+    ref.invalidate(profileProvider);
+    final p = await ref.read(profileProvider.future);
+    if (mounted) {
+      setState(() {
+        _populateFromProfile(p);
+      });
     }
   }
 
@@ -194,17 +207,24 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
           onPressed: () => Navigator.of(context).pop(),
         ),
+        actions: [
+          AppWebRefreshButton(onRefresh: _handleRefresh),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SafeArea(
         top: false,
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 0,
-            bottom: 36,
-          ),
+        child: AppRefresh(
+          onRefresh: _handleRefresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 0,
+              bottom: 36,
+            ),
           children: [
             // 1. Header Logo & Judul
             const ProfileHeader(),
@@ -264,6 +284,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ],
         ),
       ),
+    ),
     );
   }
 

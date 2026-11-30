@@ -17,14 +17,14 @@ void main() {
     );
 
     // Verify modal text
-    expect(find.text('Cari Resep Sekarang?'), findsOneWidget);
+    expect(find.text('Cari Resep Sekarang'), findsOneWidget);
     expect(
-      find.text('Ada bahan masakan yang mau\nditambahkan sebelum mencari?'),
+      find.text('Temukan rekomendasi hidangan lezat yang paling pas dengan bahan yang sudah kamu siapkan.'),
       findsOneWidget,
     );
 
-    // Test "Ya, Cari Resep"
-    await tester.tap(find.text('Ya, Cari Resep'));
+    // Test "Cari Resep"
+    await tester.tap(find.text('Cari Resep'));
     await tester.pumpAndSettle();
     expect(confirmed, isTrue);
   });
@@ -45,8 +45,8 @@ void main() {
       ),
     );
 
-    // Test "Tambah Bahan Lagi"
-    await tester.tap(find.text('Tambah Bahan Lagi'));
+    // Test "Tambah Bahan Lainnya"
+    await tester.tap(find.text('Tambah Bahan Lainnya'));
     await tester.pumpAndSettle();
     expect(addMore, isTrue);
   });

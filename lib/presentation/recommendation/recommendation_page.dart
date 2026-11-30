@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
+import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -34,6 +35,24 @@ class RecommendationPage extends ConsumerStatefulWidget {
 class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   final Set<String> _toggledRedIngredients = {};
   _RecommendationSort _sortMode = _RecommendationSort.mostMatched;
+
+  Future<void> _handleRefresh() async {
+    ref.invalidate(recommendationsProvider);
+    ref.invalidate(profileProvider);
+    await Future.wait([
+      () async {
+        try {
+          await ref.read(recommendationsProvider.future);
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          await ref.read(profileProvider.future);
+        } catch (_) {}
+      }(),
+      BookmarkService.instance.loadFromServer(),
+    ]);
+  }
 
   void _toggleIngredientColor(String name) {
     setState(() {
@@ -654,30 +673,51 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
         body: Column(
           children: [
             _buildTopBar(),
-              Expanded(
+            Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8F9FC),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Color(0xFFE2E8F0),
+                    width: 1,
+                  ),
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeadlineRow(ingredients.length),
+                  if (ingredients.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildIngredientsChips(ingredients),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: AppRefresh(
+                onRefresh: _handleRefresh,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                   children: [
-                    _buildHeadlineRow(ingredients.length),
-                    if (ingredients.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _buildIngredientsChips(ingredients),
-                    ],
                     if (personalBudget != null && ingredients.isNotEmpty) ...[
-                      const SizedBox(height: 14),
                       _buildDietProfileBanner(
                         dietCategory,
                         personalBudget,
                         profile,
                       ),
+                      const SizedBox(height: 14),
                     ],
-                    const SizedBox(height: 18),
                     ..._buildResults(query, recipes, personalBudget),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -801,13 +841,19 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                   ],
                 ),
               ),
-              InkWell(
-                onTap: _openProfile,
-                borderRadius: BorderRadius.circular(20),
-                child: const Tooltip(
-                  message: 'Profil',
-                  child: ProfileAvatar(radius: 18, iconSize: 20),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppWebRefreshButton(onRefresh: _handleRefresh),
+                  InkWell(
+                    onTap: _openProfile,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Tooltip(
+                      message: 'Profil',
+                      child: ProfileAvatar(radius: 18, iconSize: 20),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
