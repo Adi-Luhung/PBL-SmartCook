@@ -25,7 +25,7 @@ class ConfirmSearchDialog extends StatelessWidget {
         side: const BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
       ),
       elevation: 8,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -167,13 +167,17 @@ class ConfirmSearchDialog extends StatelessWidget {
                       color: Color(0xFF475569),
                     ),
                     SizedBox(width: 6),
-                    Text(
-                      'Tambah Bahan Lainnya',
-                      style: TextStyle(
-                        fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF475569),
+                    Flexible(
+                      child: Text(
+                        'Tambah Bahan Lainnya',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF475569),
+                        ),
                       ),
                     ),
                   ],

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/bookmark_service.dart';
 import '../../core/services/cook_doc_service.dart';
 import '../../core/services/ingredient_service.dart';
+import '../../core/services/keep_screen_on_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
@@ -67,7 +68,8 @@ class DetailPanduanMasakPage extends ConsumerStatefulWidget {
 }
 
 class _DetailPanduanMasakPageState
-    extends ConsumerState<DetailPanduanMasakPage> {
+    extends ConsumerState<DetailPanduanMasakPage>
+    with WidgetsBindingObserver {
   final Set<String> _toggledAvailable = {};
   final Set<String> _toggledUnavailable = {};
   bool _showPerPortionNutrition = true;
@@ -93,13 +95,49 @@ class _DetailPanduanMasakPageState
   @override
   void initState() {
     super.initState();
+    debugPrint('[KEEP_SCREEN_ON] Halaman dibuka');
+    WidgetsBinding.instance.addObserver(this);
+    // Aktifkan Keep Screen On setelah frame pertama selesai dirender
+    // agar Activity Window Android sudah siap menerima FLAG_KEEP_SCREEN_ON.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        KeepScreenOnService.instance.enable(source: 'Halaman dibuka');
+      }
+    });
     IngredientService.instance.addListener(_onIngredientsChanged);
   }
 
   @override
   void dispose() {
+    debugPrint('[KEEP_SCREEN_ON] Halaman ditutup');
+    WidgetsBinding.instance.removeObserver(this);
+    // Nonaktifkan Keep Screen On otomatis saat pengguna keluar dari halaman
+    KeepScreenOnService.instance.disable(source: 'Halaman ditutup');
     IngredientService.instance.removeListener(_onIngredientsChanged);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    debugPrint('[KEEP_SCREEN_ON] Lifecycle berubah: $state');
+    if (state == AppLifecycleState.resumed) {
+      // Ketika aplikasi kembali ke foreground, pastikan wakelock aktif jika halaman ini sedang tampil
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+          if (isCurrent) {
+            KeepScreenOnService.instance.enable(source: 'Aplikasi resumed');
+          }
+        }
+      });
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // Hanya nonaktifkan wakelock saat aplikasi benar-benar masuk ke background atau ditutup.
+      // JANGAN nonaktifkan saat AppLifecycleState.inactive karena pada Android, inactive
+      // dipicu saat transisi jendela / notifikasi tanpa meninggalkan aplikasi.
+      KeepScreenOnService.instance.disable(source: 'Aplikasi $state');
+    }
   }
 
   void _onIngredientsChanged() {
@@ -370,11 +408,15 @@ class _DetailPanduanMasakPageState
             ],
           ),
           InkWell(
-            onTap: () {
-              Navigator.push(
+            onTap: () async {
+              KeepScreenOnService.instance.disable(source: 'Navigasi ke Profile');
+              await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfilePage()),
               );
+              if (mounted) {
+                KeepScreenOnService.instance.enable(source: 'Kembali dari Profile');
+              }
             },
             borderRadius: BorderRadius.circular(20),
             child: const Tooltip(
@@ -1640,30 +1682,33 @@ class _DetailPanduanMasakPageState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Penilaian Resep Masakan',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF0F172A),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Penilaian Resep Masakan',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0F172A),
+                    ),
                   ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Pendapat pengguna yang telah memasak resep ini',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF64748B),
+                  SizedBox(height: 4),
+                  Text(
+                    'Pendapat pengguna yang telah memasak resep ini',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
@@ -1737,32 +1782,36 @@ class _DetailPanduanMasakPageState
                 ),
               ),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: List.generate(
-                      5,
-                      (index) => Icon(
-                        index < effectiveRating.round()
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        size: 18,
-                        color: const Color(0xFFF59E0B),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: List.generate(
+                        5,
+                        (index) => Icon(
+                          index < effectiveRating.round()
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 18,
+                          color: const Color(0xFFF59E0B),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Berdasarkan $effectiveCount ulasan pengguna',
-                    style: const TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF64748B),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Berdasarkan $effectiveCount ulasan pengguna',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -2084,8 +2133,9 @@ class _DetailPanduanMasakPageState
               child: SizedBox(
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
+                  onPressed: () async {
+                    KeepScreenOnService.instance.disable(source: 'Navigasi ke Rating');
+                    await Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => CookingRatingPage(
                           title: widget.title,
@@ -2098,6 +2148,9 @@ class _DetailPanduanMasakPageState
                         ),
                       ),
                     );
+                    if (mounted) {
+                      KeepScreenOnService.instance.enable(source: 'Kembali dari Rating');
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF084E38),

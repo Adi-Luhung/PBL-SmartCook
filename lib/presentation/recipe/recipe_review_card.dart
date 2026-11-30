@@ -260,7 +260,10 @@ class _RecipeReviewCardState extends State<RecipeReviewCard> {
             ),
           ],
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               InkWell(
                 borderRadius: BorderRadius.circular(20),
