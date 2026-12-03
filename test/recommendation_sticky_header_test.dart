@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_cook/core/services/ingredient_service.dart';
 import 'package:smart_cook/data/models.dart';
 import 'package:smart_cook/presentation/recommendation/recommendation_page.dart';
+import 'package:smart_cook/presentation/recommendation/widgets/recommendation_card.dart';
 import 'package:smart_cook/providers/app_providers.dart';
 
 class _MockSearchQueryNotifier extends SearchQueryNotifier {
@@ -110,6 +111,41 @@ void main() {
 
         expect(scrolledHeadlineY, equals(initialHeadlineY));
         expect(scrolledChipY, equals(initialChipY));
+      },
+    );
+
+    testWidgets(
+      'Tombol "Masak Sekarang" menempel di sisi kanan kartu RecommendationCard',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: RecommendationCard(
+                  title: 'Tahu bejek ala Tiara',
+                  matchedWith: 'Tahu, Telur',
+                  calories: 262,
+                  isDiet: true,
+                  matchPercent: 79,
+                  stepsCount: 6,
+                  bookmarked: false,
+                  onBookmarkTap: () {},
+                  onCookTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardRect = tester.getRect(find.byType(RecommendationCard));
+        final cookButtonRect = tester.getRect(
+          find.widgetWithText(ElevatedButton, 'Masak Sekarang'),
+        );
+
+        // Padding horizontal kartu adalah 16px, sehingga tepi kanan tombol harus tepat 16px dari tepi kanan kartu
+        expect(cardRect.right - cookButtonRect.right, closeTo(16.0, 2.0));
       },
     );
   });

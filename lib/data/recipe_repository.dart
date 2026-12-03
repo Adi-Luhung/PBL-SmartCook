@@ -212,10 +212,35 @@ class RecipeRepository {
   }
 
   Future<void> addBookmark(int recipeId, String userId) async {
-    await _db.from('bookmarks').insert({
-      'user_id': userId,
-      'recipe_id': recipeId,
-    });
+    try {
+      await _db
+          .from('bookmarks')
+          .upsert(
+            {
+              'user_id': userId,
+              'recipe_id': recipeId,
+            },
+            onConflict: 'user_id,recipe_id',
+            ignoreDuplicates: true,
+          );
+    } on PostgrestException catch (e) {
+      // Kode 23505 = baris sudah ada di server (dianggap sukses / idempotent).
+      if (e.code == '23505') return;
+      // Kode 42P10 = indeks/constraint ON CONFLICT berbeda; fallback ke insert biasa.
+      if (e.code == '42P10') {
+        try {
+          await _db.from('bookmarks').insert({
+            'user_id': userId,
+            'recipe_id': recipeId,
+          });
+          return;
+        } on PostgrestException catch (inner) {
+          if (inner.code == '23505') return;
+          rethrow;
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<void> removeBookmark(int recipeId, String userId) async {
@@ -227,14 +252,16 @@ class RecipeRepository {
   }
 
   Future<List<RecipeSummary>> bookmarkedRecipes() async {
-    final res =
-        await _db
-                .from('bookmarks')
-                .select(
-                  'created_at, recipes(id,title,category,total_steps,total_ingredients,kalori,berat_g,image_url)',
-                )
-                .order('created_at', ascending: false)
-            as List;
+    final uid = _db.auth.currentUser?.id;
+    var query = _db
+        .from('bookmarks')
+        .select(
+          'created_at, recipes(id,title,category,total_steps,total_ingredients,kalori,berat_g,image_url)',
+        );
+    if (uid != null) {
+      query = query.eq('user_id', uid);
+    }
+    final res = await query.order('created_at', ascending: false) as List;
     return res
         .map((e) => (e as Map)['recipes'])
         .whereType<Map<String, dynamic>>()

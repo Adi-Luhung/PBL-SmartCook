@@ -149,5 +149,41 @@ void main() {
         expect(categoryFinder, findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Ikon dropdown pada kartu Bahan Terpilih berada di pojok kanan atas kotak',
+      (tester) async {
+        IngredientService.instance.setSelectedIngredients(['Bawang Putih', 'Kol']);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ingredientCatalogProvider.overrideWith((ref) => testCatalog),
+            ],
+            child: const MaterialApp(
+              home: InputBahanPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cardFinder = find.byKey(const ValueKey('selected_ingredients_section'));
+        final iconFinder = find.byKey(const ValueKey('selected_ingredients_dropdown_icon'));
+        final clearAllFinder = find.text('Hapus Semua');
+
+        expect(cardFinder, findsOneWidget);
+        expect(iconFinder, findsOneWidget);
+        expect(clearAllFinder, findsOneWidget);
+
+        final cardRect = tester.getRect(cardFinder);
+        final iconRect = tester.getRect(iconFinder);
+        final clearAllRect = tester.getRect(clearAllFinder);
+
+        // Ikon dropdown menempel di pojok kanan atas (sejajar tepi kanan dengan Hapus Semua)
+        expect((iconRect.right - clearAllRect.right).abs(), lessThanOrEqualTo(2.0));
+        expect((cardRect.right - iconRect.right), closeTo(14.0, 2.0));
+        expect((iconRect.top - cardRect.top), lessThanOrEqualTo(20.0));
+      },
+    );
   });
 }

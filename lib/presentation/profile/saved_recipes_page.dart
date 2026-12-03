@@ -4,11 +4,117 @@ import '../../core/services/bookmark_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_refresh.dart';
+import '../common/actions.dart';
 import '../explore/detail_resep_page.dart';
 import '../recipe/recipe_detail_loader.dart';
 
 class SavedRecipesPage extends StatelessWidget {
   const SavedRecipesPage({super.key});
+
+  Future<void> _confirmRemove(BuildContext context, SavedRecipe recipe) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEF2F2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFDC2626),
+                  size: 24,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Hapus dari Resep Disimpan?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                recipe.name,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 13,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(confirmCtx, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Hapus',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(confirmCtx, false),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF64748B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await toggleSavedRecipeBookmark(context, recipe);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -267,95 +373,16 @@ class SavedRecipesPage extends StatelessWidget {
                               ],
                             ),
                           ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Opsi',
+                          IconButton(
+                            key: ValueKey('delete_saved_recipe_${recipe.recipeId ?? recipe.name}'),
+                            tooltip: 'Hapus',
+                            onPressed: () => _confirmRemove(context, recipe),
                             icon: const Icon(
-                              Icons.more_vert_rounded,
-                              color: Color(0xFF94A3B8),
+                              Icons.delete_outline_rounded,
+                              color: Color(0xFFDC2626),
                               size: 20,
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            color: Colors.white,
-                            elevation: 4,
-                            onSelected: (value) {
-                              if (value == 'open') {
-                                final id = recipe.recipeId;
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => id != null
-                                        ? RecipeDetailLoader(recipeId: id)
-                                        : DetailResepPage(
-                                            title: recipe.name,
-                                            imageUrl: recipe.imageUrl,
-                                            imageAsset: recipe.imageAsset,
-                                            calories: recipe.calories,
-                                            portions: recipe.portions,
-                                            isDiet: recipe.isDiet,
-                                            ingredientList:
-                                                recipe.ingredientList,
-                                            stepList: recipe.stepList,
-                                          ),
-                                  ),
-                                );
-                              } else if (value == 'remove') {
-                                BookmarkService.instance.toggleBookmark(recipe);
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              const PopupMenuItem<String>(
-                                value: 'open',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.menu_book_rounded,
-                                      size: 18,
-                                      color: Color(0xFF084E38),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      'Lihat Resep',
-                                      style: TextStyle(
-                                        fontFamily: AppTextStyles.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const PopupMenuItem<String>(
-                                value: 'remove',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.bookmark_remove_outlined,
-                                      size: 18,
-                                      color: Color(0xFFDC2626),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      'Hapus Bookmark',
-                                      style: TextStyle(
-                                        fontFamily: AppTextStyles.fontFamily,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFFDC2626),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: Color(0xFF94A3B8),
-                            size: 22,
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
