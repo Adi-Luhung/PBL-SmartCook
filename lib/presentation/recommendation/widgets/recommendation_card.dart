@@ -222,33 +222,37 @@ class RecommendationCard extends StatelessWidget {
               ),
 
               Positioned(
-                top: 12,
-                right: 12,
+                top: 8,
+                right: 8,
                 child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: onBookmarkTap,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Icon(
+                          bookmarked
+                              ? Icons.bookmark
+                              : Icons.bookmark_border_rounded,
+                          size: 19,
+                          color: bookmarked
+                              ? AppColors.primary
+                              : const Color(0xFF334155),
                         ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        bookmarked
-                            ? Icons.bookmark
-                            : Icons.bookmark_border_rounded,
-                        size: 19,
-                        color: bookmarked
-                            ? AppColors.primary
-                            : const Color(0xFF334155),
                       ),
                     ),
                   ),

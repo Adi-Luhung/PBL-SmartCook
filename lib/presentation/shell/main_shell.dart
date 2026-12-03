@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,6 +25,7 @@ class _MainShellState extends State<MainShell> {
   bool _showRecommendationInInput = false;
   String _exploreSearchKeyword = '';
   int _exploreSearchRequestId = 0;
+  StreamSubscription<AuthState>? _authSub;
 
   @override
   void reassemble() {
@@ -36,6 +39,33 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     BookmarkService.instance.loadFromServer();
     CookDocService.instance.loadFromServer();
+    try {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+        if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.initialSession) {
+          if (data.session != null) {
+            BookmarkService.instance.loadFromServer();
+            CookDocService.instance.loadFromServer();
+          }
+          if (mounted && data.event == AuthChangeEvent.signedIn) {
+            setState(() {});
+          }
+        } else if (data.event == AuthChangeEvent.signedOut) {
+          BookmarkService.instance.clearServerBacked();
+          if (mounted) {
+            setState(() {
+              _showRecommendationInInput = false;
+            });
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   void _goTo(int index) {

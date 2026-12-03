@@ -87,11 +87,15 @@ class HomeRecipeListItem extends StatelessWidget {
                         ),
                       ),
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: onBookmarkTap,
-                        child: Icon(
-                          bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                          size: 18,
-                          color: AppColors.primary,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ],

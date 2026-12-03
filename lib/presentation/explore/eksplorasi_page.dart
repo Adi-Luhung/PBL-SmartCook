@@ -834,33 +834,37 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                             : null),
                 ),
                 Positioned(
-                  top: 12,
-                  right: 12,
+                  top: 8,
+                  right: 8,
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => _toggleBookmark(recipe),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x14000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            isBookmarked
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_outline_rounded,
+                            size: 20,
+                            color: isBookmarked
+                                ? const Color(0xFF084E38)
+                                : const Color(0xFF0F172A),
                           ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(
-                          isBookmarked
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_outline_rounded,
-                          size: 20,
-                          color: isBookmarked
-                              ? const Color(0xFF084E38)
-                              : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -1077,14 +1081,15 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                         ),
                       ),
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _toggleBookmark(recipe),
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.fromLTRB(8, 2, 2, 8),
                           child: Icon(
                             isBookmarked
                                 ? Icons.bookmark_rounded
                                 : Icons.bookmark_outline_rounded,
-                            size: 20,
+                            size: 22,
                             color: isBookmarked
                                 ? const Color(0xFF084E38)
                                 : const Color(0xFF334155),

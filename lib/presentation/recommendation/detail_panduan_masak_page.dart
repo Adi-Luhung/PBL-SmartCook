@@ -12,6 +12,7 @@ import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
+import '../common/actions.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_review_card.dart';
 import '../recipe/recipe_reviews_page.dart';
@@ -350,8 +351,9 @@ class _DetailPanduanMasakPageState
         lower.contains('cuka');
   }
 
-  void _toggleBookmark() {
-    BookmarkService.instance.toggleBookmark(
+  Future<void> _toggleBookmark() async {
+    await toggleSavedRecipeBookmark(
+      context,
       SavedRecipe(
         recipeId: widget.recipeId,
         name: widget.title,
@@ -368,7 +370,7 @@ class _DetailPanduanMasakPageState
         stepList: _resolvedSteps,
       ),
     );
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Widget _buildHeader(BuildContext context) {
@@ -2116,10 +2118,6 @@ class _DetailPanduanMasakPageState
   }
 
   Widget _buildBottomBar() {
-    final isBookmarked = widget.recipeId != null
-        ? BookmarkService.instance.isRecipeBookmarked(widget.recipeId!)
-        : BookmarkService.instance.isBookmarked(widget.title);
-
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: const BoxDecoration(
@@ -2130,34 +2128,43 @@ class _DetailPanduanMasakPageState
         top: false,
         child: Row(
           children: [
-            InkWell(
-              onTap: _toggleBookmark,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: isBookmarked
-                      ? const Color(0xFFE8F7F0)
-                      : const Color(0xFFF8FAFC),
+            ListenableBuilder(
+              listenable: BookmarkService.instance,
+              builder: (context, _) {
+                final isBookmarked = BookmarkService.instance.isSaved(
+                  recipeId: widget.recipeId,
+                  title: widget.title,
+                );
+                return InkWell(
+                  onTap: _toggleBookmark,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isBookmarked
-                        ? const Color(0xFF084E38)
-                        : const Color(0xFFE2E8F0),
-                    width: 1.2,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isBookmarked
+                          ? const Color(0xFFE8F7F0)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isBookmarked
+                            ? const Color(0xFF084E38)
+                            : const Color(0xFFE2E8F0),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Icon(
+                      isBookmarked
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_outline_rounded,
+                      color: isBookmarked
+                          ? const Color(0xFF084E38)
+                          : const Color(0xFF64748B),
+                      size: 22,
+                    ),
                   ),
-                ),
-                child: Icon(
-                  isBookmarked
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_outline_rounded,
-                  color: isBookmarked
-                      ? const Color(0xFF084E38)
-                      : const Color(0xFF64748B),
-                  size: 22,
-                ),
-              ),
+                );
+              },
             ),
             const SizedBox(width: 12),
             Expanded(

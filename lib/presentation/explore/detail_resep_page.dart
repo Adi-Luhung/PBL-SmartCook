@@ -11,6 +11,7 @@ import '../../core/widgets/profile_avatar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
+import '../common/actions.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_review_card.dart';
 import '../recipe/recipe_reviews_page.dart';
@@ -54,6 +55,22 @@ class DetailResepPage extends ConsumerWidget {
   final int? recipeId;
   final Map<String, String>? ingredientQuantities;
   final Widget? extraContent;
+
+  SavedRecipe _toSavedRecipe() {
+    return SavedRecipe(
+      recipeId: recipeId,
+      name: title,
+      time: '${stepList.length} Langkah',
+      ingredients: '${ingredientList.length} Bahan',
+      imageUrl: imageUrl,
+      imageAsset: imageAsset,
+      calories: calories,
+      isDiet: isDiet,
+      portions: portions,
+      ingredientList: ingredientList,
+      stepList: stepList,
+    );
+  }
 
   Future<void> _handleRefresh(WidgetRef ref) async {
     final futures = <Future<dynamic>>[];
@@ -110,59 +127,118 @@ class DetailResepPage extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                            width: 1.2,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x060F172A),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
                             ),
-                          ],
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => Navigator.of(context).pop(),
-                            child: const Center(
-                              child: Icon(
-                                Icons.chevron_left_rounded,
-                                size: 24,
-                                color: Color(0xFF0F172A),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x060F172A),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => Navigator.of(context).pop(),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.chevron_left_rounded,
+                                  size: 24,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Detail Resep',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                        const SizedBox(width: 12),
+                        const Flexible(
+                          child: Text(
+                            'Detail Resep',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AppWebRefreshButton(onRefresh: () => _handleRefresh(ref)),
+                      ListenableBuilder(
+                        listenable: BookmarkService.instance,
+                        builder: (context, _) {
+                          final isBookmarked = BookmarkService.instance.isSaved(
+                            recipeId: recipeId,
+                            title: title,
+                          );
+                          return Container(
+                            width: 38,
+                            height: 38,
+                            margin: const EdgeInsets.only(right: 8),
+                            decoration: BoxDecoration(
+                              color: isBookmarked
+                                  ? const Color(0xFFE8F7F0)
+                                  : Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isBookmarked
+                                    ? const Color(0xFF084E38)
+                                    : const Color(0xFFE2E8F0),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                key: const ValueKey('detail_resep_bookmark_button'),
+                                customBorder: const CircleBorder(),
+                                onTap: () => toggleSavedRecipeBookmark(
+                                  context,
+                                  _toSavedRecipe(),
+                                ),
+                                child: Tooltip(
+                                  message: isBookmarked
+                                      ? 'Hapus dari Simpan'
+                                      : 'Simpan Resep',
+                                  child: Center(
+                                    child: Icon(
+                                      isBookmarked
+                                          ? Icons.bookmark_rounded
+                                          : Icons.bookmark_outline_rounded,
+                                      size: 20,
+                                      color: isBookmarked
+                                          ? const Color(0xFF084E38)
+                                          : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       InkWell(
                         onTap: () {
                           Navigator.push(
