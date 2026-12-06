@@ -6,6 +6,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../providers/app_providers.dart';
 import '../recommendation/detail_panduan_masak_page.dart';
 
@@ -22,12 +23,19 @@ class PanduanMasakLoader extends ConsumerWidget {
 
     return detail.when(
       loading: () => Scaffold(
-        appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
-        body: const Center(child: CircularProgressIndicator()),
+        backgroundColor: const Color(0xFFFAFCFA),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+        body: const AppPageBackground(
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ),
       error: (e, _) => Scaffold(
-        appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
-        body: Center(
+        backgroundColor: const Color(0xFFFAFCFA),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+        body: AppPageBackground(
+          child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -44,6 +52,7 @@ class PanduanMasakLoader extends ConsumerWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
       data: (r) {

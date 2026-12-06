@@ -117,7 +117,7 @@ class CookDocService extends ChangeNotifier {
               time: _relative(d.createdAt),
               photoPath: hasFile ? localPath : null,
               imageUrl: null,
-              rating: d.rating ?? 5.0,
+              rating: d.rating ?? 0.0,
               tags: d.tags,
               notes: d.note,
               recipeId: d.recipeId,
@@ -146,7 +146,7 @@ class CookDocService extends ChangeNotifier {
         userId: uid,
         recipeId: item.recipeId,
         note: item.notes,
-        rating: item.rating,
+        rating: item.rating > 0 ? item.rating : null,
         tags: item.tags,
       );
 
@@ -167,7 +167,7 @@ class CookDocService extends ChangeNotifier {
         name: item.name,
         time: item.time,
         photoPath: savedLocalPath ?? item.photoPath,
-        imageUrl: null,
+        imageUrl: item.imageUrl,
         rating: item.rating,
         tags: item.tags,
         notes: item.notes,

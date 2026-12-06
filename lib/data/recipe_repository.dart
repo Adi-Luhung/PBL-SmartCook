@@ -305,6 +305,7 @@ class RecipeRepository {
           .select('id,user_id,rating,note,tags,created_at')
           .eq('recipe_id', recipeId)
           .not('rating', 'is', null)
+          .gt('rating', 0)
           .order('created_at', ascending: false)
           .limit(50) as List;
     } catch (_) {

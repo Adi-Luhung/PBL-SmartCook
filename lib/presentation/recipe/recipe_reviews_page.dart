@@ -4,9 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
+import '../common/actions.dart';
 import '../recommendation/cooking_rating_page.dart';
 import 'recipe_review_card.dart';
 
@@ -187,49 +190,10 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
                 ),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogCtx) => AlertDialog(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      backgroundColor: Colors.white,
-                      title: const Text(
-                        'Hapus Ulasan?',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      content: const Text(
-                        'Ulasan dan rating kamu akan dihapus dari resep dan dokumentasi masak.',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogCtx, false),
-                          child: const Text('Batal'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogCtx, true),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFDC2626),
-                          ),
-                          child: const Text(
-                            'Hapus',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  final confirmed = await showDeleteReviewDialog(
+                    context,
+                    message:
+                        'Ulasan dan rating kamu akan dihapus dari resep dan dokumentasi masak',
                   );
 
                   if (confirmed == true &&
@@ -284,49 +248,17 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
         : allReviews.where((r) => r.rating.round() == _selectedStar).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFAFCFA),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         leadingWidth: 56,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
           child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFE2E8F0),
-                  width: 1.2,
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x060F172A),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
-                  child: const Center(
-                    child: Icon(
-                      Icons.chevron_left_rounded,
-                      size: 24,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: AppBackButton(size: 40, iconSize: 24),
           ),
         ),
         title: Text(
@@ -343,14 +275,17 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
           const SizedBox(width: 8),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
+          preferredSize: const Size.fromHeight(0.7),
           child: Container(
-            color: const Color(0xFFE2E8F0),
-            height: 1,
+            color: const Color(0x0D0F172A),
+            height: 0.7,
           ),
         ),
       ),
-      body: AppRefresh(
+      body: AppPageBackground(
+        child: SafeArea(
+          bottom: false,
+          child: AppRefresh(
         onRefresh: _handleRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -719,6 +654,8 @@ class _RecipeReviewsPageState extends ConsumerState<RecipeReviewsPage> {
             }),
         ],
       ),
+    ),
+    ),
     ),
     );
   }

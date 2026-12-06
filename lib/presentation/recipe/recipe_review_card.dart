@@ -36,50 +36,6 @@ class RecipeReviewCard extends StatefulWidget {
 }
 
 class _RecipeReviewCardState extends State<RecipeReviewCard> {
-  bool _isHelpful = false;
-  bool _isUnhelpful = false;
-  late int _helpfulCount;
-  late int _unhelpfulCount;
-
-  @override
-  void initState() {
-    super.initState();
-    _helpfulCount = widget.review.helpfulCount;
-    _unhelpfulCount = 0;
-  }
-
-  void _toggleHelpful() {
-    setState(() {
-      if (_isHelpful) {
-        _isHelpful = false;
-        _helpfulCount = (_helpfulCount > 0) ? _helpfulCount - 1 : 0;
-      } else {
-        if (_isUnhelpful) {
-          _isUnhelpful = false;
-          _unhelpfulCount = (_unhelpfulCount > 0) ? _unhelpfulCount - 1 : 0;
-        }
-        _isHelpful = true;
-        _helpfulCount++;
-      }
-    });
-  }
-
-  void _toggleUnhelpful() {
-    setState(() {
-      if (_isUnhelpful) {
-        _isUnhelpful = false;
-        _unhelpfulCount = (_unhelpfulCount > 0) ? _unhelpfulCount - 1 : 0;
-      } else {
-        if (_isHelpful) {
-          _isHelpful = false;
-          _helpfulCount = (_helpfulCount > 0) ? _helpfulCount - 1 : 0;
-        }
-        _isUnhelpful = true;
-        _unhelpfulCount++;
-      }
-    });
-  }
-
   String _getInitials(String name) {
     final clean = name.trim();
     if (clean.isEmpty) return 'U';
@@ -259,92 +215,62 @@ class _RecipeReviewCardState extends State<RecipeReviewCard> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: _toggleHelpful,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isHelpful
-                            ? Icons.thumb_up_rounded
-                            : Icons.thumb_up_alt_outlined,
-                        size: 14,
-                        color: _isHelpful
-                            ? const Color(0xFF084E38)
-                            : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Membantu ($_helpfulCount)',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 12,
-                          fontWeight:
-                              _isHelpful ? FontWeight.w700 : FontWeight.w500,
-                          color: _isHelpful
-                              ? const Color(0xFF084E38)
-                              : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: _toggleUnhelpful,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isUnhelpful
-                            ? Icons.thumb_down_rounded
-                            : Icons.thumb_down_alt_outlined,
-                        size: 14,
-                        color: _isUnhelpful
-                            ? const Color(0xFFDC2626)
-                            : const Color(0xFF64748B),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _unhelpfulCount > 0
-                            ? 'Tidak Membantu ($_unhelpfulCount)'
-                            : 'Tidak Membantu',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 12,
-                          fontWeight:
-                              _isUnhelpful ? FontWeight.w700 : FontWeight.w500,
-                          color: _isUnhelpful
-                              ? const Color(0xFFDC2626)
-                              : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class AddReviewBadge extends StatefulWidget {
+  const AddReviewBadge({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<AddReviewBadge> createState() => _AddReviewBadgeState();
+}
+
+class _AddReviewBadgeState extends State<AddReviewBadge> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _pressed ? const Color(0xFF084E38) : const Color(0xFFD1FAE5),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: _pressed ? const Color(0xFF084E38) : const Color(0xFF6EE7B7),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.add_rounded,
+              size: 15,
+              color: _pressed ? Colors.white : const Color(0xFF064E3B),
+            ),
+            const SizedBox(width: 3),
+            Text(
+              'Tambah Ulasan',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: _pressed ? Colors.white : const Color(0xFF064E3B),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

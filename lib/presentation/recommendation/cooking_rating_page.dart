@@ -6,9 +6,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/profile_avatar.dart';
 import '../auth/auth_page.dart';
+import '../common/actions.dart';
 import '../profile/profile_page.dart';
 
 class CookingRatingPage extends StatefulWidget {
@@ -422,6 +425,13 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
 
   Future<void> _onFinish() async {
     if (_isSaving) return;
+    if (_rating <= 0) {
+      AppNotification.showError(
+        context,
+        'Pilih rating bintang terlebih dahulu',
+      );
+      return;
+    }
     setState(() => _isSaving = true);
 
     final now = DateTime.now();
@@ -462,11 +472,25 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
     } catch (_) {}
 
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
     try {
-      if (widget.docId != null) {
+      String? targetDocId = widget.docId;
+      if (targetDocId == null && widget.recipeId != null) {
+        final existing = await Supabase.instance.client
+            .from('cook_docs')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('recipe_id', widget.recipeId!)
+            .gt('rating', 0)
+            .limit(1)
+            .maybeSingle();
+        if (existing != null) {
+          targetDocId = existing['id']?.toString();
+        }
+      }
+
+      if (targetDocId != null) {
         await Supabase.instance.client
             .from('cook_docs')
             .update({
@@ -476,18 +500,17 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
                   : _notesController.text.trim(),
               'tags': _selectedTags.toList(),
             })
-            .eq('id', widget.docId!)
+            .eq('id', targetDocId)
             .eq('user_id', user.id);
 
         CookDocService.instance.loadFromServer();
 
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Ulasan dan penilaian berhasil diperbarui!'),
-            backgroundColor: Color(0xFF084E38),
-            duration: Duration(seconds: 2),
-          ),
-        );
+        if (mounted) {
+          AppNotification.showSuccess(
+            context,
+            'Ulasan diperbarui',
+          );
+        }
         navigator.pop(true);
         return;
       }
@@ -504,26 +527,25 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
         ),
       );
 
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            saved ? 'Dokumentasi masak berhasil disimpan ke jurnal dapur!' : 'Tersimpan di perangkat, tetapi gagal dicatat di database. Periksa koneksi internetmu.',
-          ),
-          backgroundColor: saved
-              ? const Color(0xFF084E38)
-              : const Color(0xFFD97706),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (mounted) {
+        if (saved) {
+          AppNotification.showSuccess(
+            context,
+            'Tersimpan di Dokumentasi Masak',
+          );
+        } else {
+          AppNotification.showInfo(
+            context,
+            'Tersimpan di perangkat',
+          );
+        }
+      }
       navigator.pop(true);
     } catch (_) {
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan dokumentasi masak. Coba lagi.'),
-            backgroundColor: Color(0xFFDC2626),
-            duration: Duration(seconds: 2),
-          ),
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan dokumentasi',
         );
         setState(() => _isSaving = false);
       }
@@ -531,85 +553,9 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
   }
 
   void _showLoginPrompt() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        title: const Row(
-          children: [
-            Icon(
-              Icons.lock_outline_rounded,
-              color: Color(0xFF084E38),
-              size: 22,
-            ),
-            SizedBox(width: 8),
-            Text(
-              'Masuk Akun Diperlukan',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Silakan masuk atau daftar akun terlebih dahulu untuk memberikan ulasan dan rating pada resep masakan ini.',
-          style: TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: Color(0xFF475569),
-            height: 1.45,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Batal',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const AuthPage()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF084E38),
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            child: const Text(
-              'Masuk Sekarang',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    showLoginRequiredDialog(
+      context,
+      message: 'Masuk untuk memberi ulasan resep.',
     );
   }
 
@@ -788,12 +734,12 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
           ? _showImageSourceDialog
           : _showPhotoOptionsBottomSheet,
       child: Container(
-        height: 210,
+        height: 140,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: const Color(0xFFE2EBF8),
+          color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
         ),
         child: Stack(
           alignment: Alignment.center,
@@ -809,30 +755,38 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
                 ),
               ),
             if (_selectedImageFile == null)
-              const Column(
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.add_a_photo_outlined,
-                    size: 38,
-                    color: Color(0xFF084E38),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE8F5EF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.add_a_photo_outlined,
+                      size: 22,
+                      color: Color(0xFF084E38),
+                    ),
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Foto Hasil Masakan',
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Foto Hasil Masakan (Opsional)',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                     ),
                   ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Ketuk untuk mengambil atau memilih foto',
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Ketuk untuk tambah foto',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF64748B),
                     ),
@@ -1232,7 +1186,7 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
                 ),
               )
             : Text(
-                widget.docId != null ? 'Simpan Perubahan' : 'Selesai',
+                widget.docId != null ? 'Simpan Perubahan' : 'Kirim Ulasan',
                 style: const TextStyle(
                   fontFamily: AppTextStyles.fontFamily,
                   fontSize: 15,
@@ -1247,49 +1201,21 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFAFCFA),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: Center(
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFE2E8F0),
-                width: 1.2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x060F172A),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.of(context).pop(),
-                child: const Center(
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    size: 24,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-              ),
-            ),
+        leadingWidth: 54,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(
+            child: AppBackButton(size: 38, iconSize: 24),
           ),
         ),
         title: Text(
-          widget.docId != null ? 'Edit Penilaian' : 'Detail Resep',
+          widget.docId != null ? 'Edit Penilaian' : 'Tambah Ulasan',
           style: const TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             fontSize: 18,
@@ -1318,37 +1244,27 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
           ),
         ],
         bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1.2, color: Color(0xFFF1F5F9)),
+          preferredSize: Size.fromHeight(0.7),
+          child: Divider(height: 0.7, thickness: 0.7, color: Color(0x0D0F172A)),
         ),
       ),
-      body: SafeArea(
+      body: AppPageBackground(
+        child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            _buildTopBanner(),
-            const SizedBox(height: 16),
             _buildRecipeInfoCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildPhotoSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildRatingSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildNotesSection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             _buildFinishButton(),
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 2,
-        onTap: (index) {
-          if (widget.onBottomNavTap != null) {
-            widget.onBottomNavTap!(index);
-          } else {
-            Navigator.pop(context);
-          }
-        },
       ),
     );
   }

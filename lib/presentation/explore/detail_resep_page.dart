@@ -6,8 +6,12 @@ import '../../core/services/bookmark_service.dart';
 import '../../core/services/cook_doc_service.dart';
 import '../../core/services/keep_screen_on_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/recipe_image_placeholder.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
@@ -112,58 +116,26 @@ class DetailResepPage extends ConsumerWidget {
     return KeepScreenOnPageScope(
       pageName: 'DetailResepPage',
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        body: SafeArea(
-        child: Column(
+        backgroundColor: const Color(0xFFFAFCFA),
+        body: AppPageBackground(
+          child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-                ),
-              ),
-              child: Row(
+              color: Colors.transparent,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Row(
                       children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFFE2E8F0),
-                              width: 1.2,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x060F172A),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => Navigator.of(context).pop(),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.chevron_left_rounded,
-                                  size: 24,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        const AppBackButton(size: 38, iconSize: 24),
                         const SizedBox(width: 12),
                         const Flexible(
                           child: Text(
@@ -257,8 +229,12 @@ class DetailResepPage extends ConsumerWidget {
                 ],
               ),
             ),
+            ),
+            ),
             Expanded(
-              child: AppRefresh(
+              child: SafeArea(
+                top: false,
+                child: AppRefresh(
                 onRefresh: () => _handleRefresh(ref),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -334,22 +310,24 @@ class DetailResepPage extends ConsumerWidget {
                           _showLoginPrompt(context);
                           return;
                         }
-                        final res = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => CookingRatingPage(
-                              title: title,
-                              isDiet: isDiet,
-                              calories: calories,
-                              portions: portions,
-                              imageAsset: imageAsset,
-                              imageUrl: imageUrl,
-                              recipeId: recipeId,
-                            ),
+                        KeepScreenOnService.instance.disable(
+                          source: 'Selesai Memasak',
+                        );
+                        await CookDocService.instance.addCookDoc(
+                          CookDocItem(
+                            name: title,
+                            time: 'Hari ini',
+                            imageUrl: imageUrl,
+                            rating: 0,
+                            recipeId: recipeId,
                           ),
                         );
-                        if (res == true && recipeId != null) {
-                          ref.invalidate(recipeReviewsProvider(recipeId!));
-                        }
+                        if (!context.mounted) return;
+                        AppNotification.showSuccess(
+                          context,
+                          'Masakan tersimpan di Dokumentasi Masak',
+                        );
+                        Navigator.of(context).pop();
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF084E38),
@@ -372,11 +350,12 @@ class DetailResepPage extends ConsumerWidget {
                 ],
               ),
             ),
+            ),
           ),
           ],
         ),
       ),
-    ),
+      ),
   );
 }
 
@@ -408,10 +387,12 @@ class DetailResepPage extends ConsumerWidget {
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => imageAsset != null
                   ? Image.asset(imageAsset!, fit: BoxFit.cover)
-                  : const SizedBox.shrink(),
+                  : const RecipeImagePlaceholder(dark: true),
             )
           else if (imageAsset != null)
-            Image.asset(imageAsset!, fit: BoxFit.cover),
+            Image.asset(imageAsset!, fit: BoxFit.cover)
+          else
+            const RecipeImagePlaceholder(dark: true),
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -829,6 +810,10 @@ class DetailResepPage extends ConsumerWidget {
                 reviewsToShow.length)
             : 0.0);
 
+    final myReview = currentUserId == null
+        ? null
+        : reviewsToShow.where((r) => r.userId == currentUserId).firstOrNull;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -837,60 +822,39 @@ class DetailResepPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Penilaian Resep Masakan',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Pendapat pengguna yang telah memasak resep ini',
-                    style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
+              child: Text(
+                'Penilaian Resep',
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0xFFFDE68A)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.star_rounded,
-                    size: 15,
-                    color: Color(0xFFD97706),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${displayRating.toStringAsFixed(1)} ($displayCount)',
-                    style: const TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF92400E),
+            if (currentUserId != null && myReview == null) ...[
+              const SizedBox(width: 8),
+              AddReviewBadge(
+                onTap: () async {
+                  final res = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => CookingRatingPage(
+                        title: title,
+                        isDiet: isDiet,
+                        calories: calories,
+                        portions: portions,
+                        imageAsset: imageAsset,
+                        imageUrl: imageUrl,
+                        recipeId: recipeId,
+                      ),
                     ),
-                  ),
-                ],
+                  );
+                  if (res == true && recipeId != null) {
+                    ref.invalidate(recipeReviewsProvider(recipeId!));
+                  }
+                },
               ),
-            ),
+            ],
           ],
         ),
         const SizedBox(height: 12),
@@ -907,7 +871,7 @@ class DetailResepPage extends ConsumerWidget {
               ),
             ],
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -918,7 +882,7 @@ class DetailResepPage extends ConsumerWidget {
                       text: displayRating.toStringAsFixed(1),
                       style: const TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 32,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0F172A),
                       ),
@@ -927,7 +891,7 @@ class DetailResepPage extends ConsumerWidget {
                       text: ' / 5.0',
                       style: TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF94A3B8),
                       ),
@@ -947,14 +911,16 @@ class DetailResepPage extends ConsumerWidget {
                           index < displayRating.round()
                               ? Icons.star_rounded
                               : Icons.star_outline_rounded,
-                          size: 18,
+                          size: 17,
                           color: const Color(0xFFF59E0B),
                         ),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Berdasarkan $displayCount ulasan pengguna',
+                      displayCount == 0
+                          ? 'Belum ada ulasan'
+                          : '$displayCount ulasan',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -970,50 +936,41 @@ class DetailResepPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         if (reviewsToShow.isEmpty)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
-              vertical: 30,
-              horizontal: 24,
+              vertical: 20,
+              horizontal: 16,
             ),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: const Color(0xFFE2E8F0),
-                width: 1.2,
+                color: const Color(0xFFF1F5F9),
               ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x060F172A),
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
             ),
             child: const Column(
               children: [
                 Text(
-                  'Belum Ada Ulasan',
+                  'Belum ada ulasan',
                   style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 15,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF0F172A),
                   ),
                 ),
-                SizedBox(height: 6),
+                SizedBox(height: 4),
                 Text(
-                  'Jadilah yang pertama memasak resep ini dan bagikan pengalaman serta tips kreasimu!',
+                  'Bagikan pengalaman setelah mencoba resep ini',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
                     color: Color(0xFF64748B),
-                    height: 1.45,
                   ),
                 ),
               ],
@@ -1095,145 +1052,98 @@ class DetailResepPage extends ConsumerWidget {
             ),
           ],
         ],
-        const SizedBox(height: 16),
-        const Divider(color: Color(0xFFF1F5F9), height: 1),
-        const SizedBox(height: 14),
-              if (currentUserId == null)
+        if (currentUserId == null) ...[
+          const SizedBox(height: 16),
+          const Divider(color: Color(0xFFF1F5F9), height: 1),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFE2E8F0),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              children: [
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFE2E8F0),
-                      width: 1.2,
-                    ),
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE8FAF0),
+                    shape: BoxShape.circle,
                   ),
-                  child: Row(
+                  child: const Icon(
+                    Icons.rate_review_outlined,
+                    color: Color(0xFF084E38),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE8FAF0),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.rate_review_outlined,
-                          color: Color(0xFF084E38),
-                          size: 20,
+                      Text(
+                        'Tulis Ulasan',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ingin Menulis Ulasan?',
-                              style: TextStyle(
-                                fontFamily: AppTextStyles.fontFamily,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Masuk akun untuk membagikan penilaian masakanmu',
-                              style: TextStyle(
-                                fontFamily: AppTextStyles.fontFamily,
-                                fontSize: 11.5,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const AuthPage(),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF084E38),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 9,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                        child: const Text(
-                          'Masuk',
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Masuk untuk beri ulasan',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 11.5,
+                          color: Color(0xFF64748B),
                         ),
                       ),
                     ],
                   ),
-                )
-              else
-                SizedBox(
-                  width: double.infinity,
-                  height: 42,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final res = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => CookingRatingPage(
-                            title: title,
-                            isDiet: isDiet,
-                            calories: calories,
-                            portions: portions,
-                            imageAsset: imageAsset,
-                            imageUrl: imageUrl,
-                            recipeId: recipeId,
-                          ),
-                        ),
-                      );
-                      if (res == true && recipeId != null) {
-                        ref.invalidate(recipeReviewsProvider(recipeId!));
-                      }
-                    },
-                    icon: const Icon(
-                      Icons.rate_review_outlined,
-                      size: 16,
-                      color: Color(0xFF084E38),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AuthPage(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF084E38),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 9,
                     ),
-                    label: const Text(
-                      'Tambah Ulasan',
-                      style: TextStyle(
-                        fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF084E38),
-                      ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(
-                        color: Color(0xFF084E38),
-                        width: 1.2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                  ),
+                  child: const Text(
+                    'Masuk',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ],
             ],
           );
   }
@@ -1404,50 +1314,7 @@ class DetailResepPage extends ConsumerWidget {
                 ),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (dialogCtx) => AlertDialog(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      backgroundColor: Colors.white,
-                      title: const Text(
-                        'Hapus Ulasan?',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      content: const Text(
-                        'Ulasan dan rating kamu akan dihapus dari resep ini.',
-                        style: TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 13,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogCtx, false),
-                          child: const Text('Batal'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogCtx, true),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFFDC2626),
-                          ),
-                          child: const Text(
-                            'Hapus',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
+                  final confirmed = await showDeleteReviewDialog(context);
                   if (confirmed == true &&
                       recipeId != null &&
                       review.docId != null &&
@@ -1468,85 +1335,9 @@ class DetailResepPage extends ConsumerWidget {
   }
 
   void _showLoginPrompt(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        title: const Row(
-          children: [
-            Icon(
-              Icons.lock_outline_rounded,
-              color: Color(0xFF084E38),
-              size: 22,
-            ),
-            SizedBox(width: 8),
-            Text(
-              'Masuk Akun Diperlukan',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Silakan masuk atau daftar akun terlebih dahulu untuk memberikan ulasan dan rating pada resep masakan ini.',
-          style: TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 13,
-            fontWeight: FontWeight.w400,
-            color: Color(0xFF475569),
-            height: 1.45,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Batal',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const AuthPage()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF084E38),
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            child: const Text(
-              'Masuk Sekarang',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    showLoginRequiredDialog(
+      context,
+      message: 'Masuk untuk menyimpan masakan ke dokumentasi.',
     );
   }
 }
