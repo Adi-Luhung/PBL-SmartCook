@@ -10,7 +10,6 @@ import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_notification.dart';
 import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/profile_avatar.dart';
-import '../auth/auth_page.dart';
 import '../common/actions.dart';
 import '../profile/profile_page.dart';
 
@@ -556,70 +555,6 @@ class _CookingRatingPageState extends State<CookingRatingPage> {
     showLoginRequiredDialog(
       context,
       message: 'Masuk untuk memberi ulasan resep.',
-    );
-  }
-
-  Widget _buildTopBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: Color(0xFFA7F3D0),
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.check_circle_outline_rounded,
-                color: Color(0xFF065F46),
-                size: 24,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Selesai Memasak!',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Abadikan kreasi lezatmu ke dalam jurnal dapur.',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 

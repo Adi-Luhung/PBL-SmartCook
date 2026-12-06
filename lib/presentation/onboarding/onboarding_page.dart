@@ -573,7 +573,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             alignment: Alignment.bottomLeft,
                             children: [
                               ...previousChildren,
-                              if (currentChild != null) currentChild,
+                              ?currentChild,
                             ],
                           );
                         },
