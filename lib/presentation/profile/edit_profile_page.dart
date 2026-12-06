@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
@@ -133,7 +136,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   Future<void> _save() async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
@@ -149,22 +151,20 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             activityLevel: _activityIndex,
           );
       ref.invalidate(profileProvider);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Profil tersimpan. Kebutuhan harian (TDEE): ${_formatNumber(_tdee.round())} kkal',
-          ),
-        ),
-      );
+      if (mounted) {
+        AppNotification.showSuccess(
+          context,
+          'Profil berhasil disimpan',
+        );
+      }
       navigator.pop();
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Gagal menyimpan profil. Periksa koneksi lalu coba lagi.',
-          ),
-        ),
-      );
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan profil',
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -198,22 +198,37 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.profileBackground,
+      backgroundColor: const Color(0xFFFAFCFA),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: AppColors.profileBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
-          onPressed: () => Navigator.of(context).pop(),
+        leadingWidth: 56,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(
+            child: AppBackButton(size: 40, iconSize: 24),
+          ),
+        ),
+        centerTitle: false,
+        titleSpacing: 12,
+        title: const Text(
+          'Edit Profil',
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+          ),
         ),
         actions: [
           AppWebRefreshButton(onRefresh: _handleRefresh),
           const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(
-        top: false,
+      body: AppPageBackground(
+        child: SafeArea(
         bottom: false,
         child: AppRefresh(
           onRefresh: _handleRefresh,
@@ -222,7 +237,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             padding: const EdgeInsets.only(
               left: 20,
               right: 20,
-              top: 0,
+              top: 8,
               bottom: 36,
             ),
           children: [
@@ -284,6 +299,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ],
         ),
       ),
+    ),
     ),
     );
   }

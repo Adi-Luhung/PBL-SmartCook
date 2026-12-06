@@ -10,7 +10,9 @@ import '../../core/services/profile_photo_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
+import '../../core/widgets/recipe_image_placeholder.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../auth/auth_page.dart';
@@ -183,9 +185,10 @@ class ProfilePage extends ConsumerWidget {
         final savedCount = BookmarkService.instance.savedRecipes.length;
         final cookCount = CookDocService.instance.items.length;
         return Scaffold(
-          backgroundColor: AppColors.background,
-          body: SafeArea(
-            child: AppRefresh(
+          backgroundColor: const Color(0xFFFAFCFA),
+          body: AppPageBackground(
+            child: SafeArea(
+              child: AppRefresh(
               onRefresh: () => _handleRefresh(ref),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -239,6 +242,7 @@ class ProfilePage extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
           ),
         );
       },
@@ -497,29 +501,95 @@ class _HealthCard extends ConsumerWidget {
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0xFFBBF7D0)),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.restaurant_menu_outlined,
-                    size: 18,
-                    color: Color(0xFF059669),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Pola Diet: ${profile!.dietCategory} (Batas: ${profile!.mealCalorieBudget ?? 600} kkal/makan)',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF065F46),
+                  Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFDCFCE7),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.restaurant_menu_rounded,
+                          size: 16,
+                          color: Color(0xFF084E38),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Pola Diet',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF064E3B),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Text(
+                          profile!.dietCategory ?? 'Maintenance',
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF084E38),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    height: 1,
+                    color: const Color(0xFFD1FAE5),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Batas Kalori',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF047857),
+                        ),
+                      ),
+                      Text(
+                        'Maks ${profile!.mealCalorieBudget ?? 600} kkal/makan',
+                        style: const TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF064E3B),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -715,26 +785,14 @@ class _SavedRecipeItem extends StatelessWidget {
                                     recipe.imageAsset!,
                                     fit: BoxFit.cover,
                                   )
-                                : Container(
-                                    color: const Color(0xFFE8EEFB),
-                                    child: const Icon(
-                                      Icons.restaurant,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
+                                : const RecipeImagePlaceholder(compact: true),
                           )
                         : (recipe.imageAsset != null
                               ? Image.asset(
                                   recipe.imageAsset!,
                                   fit: BoxFit.cover,
                                 )
-                              : Container(
-                                  color: const Color(0xFFE8EEFB),
-                                  child: const Icon(
-                                    Icons.restaurant,
-                                    color: AppColors.textMuted,
-                                  ),
-                                )),
+                              : const RecipeImagePlaceholder(compact: true)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -899,16 +957,7 @@ class _PhotoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasLocal = doc.photoPath != null && File(doc.photoPath!).existsSync();
-    const placeholder = ColoredBox(
-      color: Color(0xFFE2E8F0),
-      child: Center(
-        child: Icon(
-          Icons.restaurant_rounded,
-          color: Color(0xFF94A3B8),
-          size: 36,
-        ),
-      ),
-    );
+    const placeholder = RecipeImagePlaceholder(compact: true);
 
     return GestureDetector(
       onTap: () => CookDocumentationPage.showDocDetailModal(context, doc),

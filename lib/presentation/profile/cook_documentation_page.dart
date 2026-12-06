@@ -6,14 +6,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
+import '../../core/widgets/recipe_image_placeholder.dart';
 import '../../providers/app_providers.dart';
 import '../explore/detail_resep_page.dart';
 import '../recipe/recipe_detail_loader.dart';
 import '../recipe/recipe_reviews_page.dart';
 
-class CookDocumentationPage extends StatelessWidget {
+class CookDocumentationPage extends StatefulWidget {
   const CookDocumentationPage({super.key});
+
+  @override
+  State<CookDocumentationPage> createState() => _CookDocumentationPageState();
 
   static void showDocDetailModal(BuildContext context, CookDocItem doc) {
     final hasLocal = doc.photoPath != null && File(doc.photoPath!).existsSync();
@@ -65,26 +72,15 @@ class CookDocumentationPage extends StatelessWidget {
                               ? Image.network(
                                   doc.imageUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const ColoredBox(
-                                    color: Color(0xFFF1F5F9),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.restaurant_rounded,
-                                        color: Color(0xFF94A3B8),
-                                        size: 40,
-                                      ),
-                                    ),
+                                  errorBuilder: (_, _, _) =>
+                                      const RecipeImagePlaceholder(
+                                    showLabel: true,
+                                    label: 'Belum ada foto',
                                   ),
                                 )
-                              : const ColoredBox(
-                                  color: Color(0xFFF1F5F9),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.restaurant_rounded,
-                                      color: Color(0xFF94A3B8),
-                                      size: 40,
-                                    ),
-                                  ),
+                              : const RecipeImagePlaceholder(
+                                  showLabel: true,
+                                  label: 'Belum ada foto',
                                 )),
                     ),
                   ),
@@ -238,71 +234,108 @@ class CookDocumentationPage extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _InteractiveDocButton(
-                        icon: Icons.rate_review_rounded,
-                        label: 'Lihat Ulasan',
-                        backgroundColor: const Color(0xFFE3F5EA),
-                        pressedBackgroundColor: const Color(0xFF0A5A40),
-                        foregroundColor: const Color(0xFF0E6E4E),
-                        pressedForegroundColor: Colors.white,
-                        borderColor: const Color(0xFFB7E4C7),
-                        height: 48,
-                        onTap: () {
-                          Navigator.pop(modalCtx);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RecipeReviewsPage(
-                                recipeTitle: doc.name,
-                                rating: doc.rating,
-                                recipeId: doc.recipeId,
-                                filterDocId: doc.id,
-                                currentUserId: Supabase
-                                    .instance.client.auth.currentUser?.id,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _InteractiveDocButton(
-                        icon: Icons.restaurant_menu_rounded,
-                        label: 'Lihat Resep',
-                        backgroundColor: const Color(0xFFE3F5EA),
-                        pressedBackgroundColor: const Color(0xFF0A5A40),
-                        foregroundColor: const Color(0xFF0E6E4E),
-                        pressedForegroundColor: Colors.white,
-                        borderColor: const Color(0xFFB7E4C7),
-                        height: 48,
-                        onTap: () {
-                          Navigator.pop(modalCtx);
-                          final id = doc.recipeId;
-                          if (id != null) {
+                if (doc.rating > 0 ||
+                    doc.notes.trim().isNotEmpty ||
+                    doc.tags.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _InteractiveDocButton(
+                          icon: Icons.rate_review_rounded,
+                          label: 'Lihat Ulasan',
+                          backgroundColor: const Color(0xFFE3F5EA),
+                          pressedBackgroundColor: const Color(0xFF0A5A40),
+                          foregroundColor: const Color(0xFF0E6E4E),
+                          pressedForegroundColor: Colors.white,
+                          borderColor: const Color(0xFFB7E4C7),
+                          height: 48,
+                          onTap: () {
+                            Navigator.pop(modalCtx);
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => RecipeDetailLoader(recipeId: id),
+                                builder: (_) => RecipeReviewsPage(
+                                  recipeTitle: doc.name,
+                                  rating: doc.rating,
+                                  recipeId: doc.recipeId,
+                                  filterDocId: doc.id,
+                                  currentUserId: Supabase
+                                      .instance.client.auth.currentUser?.id,
+                                ),
                               ),
                             );
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DetailResepPage(title: doc.name),
-                              ),
-                            );
-                          }
-                        },
+                          },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _InteractiveDocButton(
+                          icon: Icons.restaurant_menu_rounded,
+                          label: 'Lihat Resep',
+                          backgroundColor: const Color(0xFFE3F5EA),
+                          pressedBackgroundColor: const Color(0xFF0A5A40),
+                          foregroundColor: const Color(0xFF0E6E4E),
+                          pressedForegroundColor: Colors.white,
+                          borderColor: const Color(0xFFB7E4C7),
+                          height: 48,
+                          onTap: () {
+                            Navigator.pop(modalCtx);
+                            final id = doc.recipeId;
+                            if (id != null) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      RecipeDetailLoader(recipeId: id),
+                                ),
+                              );
+                            } else {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      DetailResepPage(title: doc.name),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ] else ...[
+                  _InteractiveDocButton(
+                    icon: Icons.restaurant_menu_rounded,
+                    label: 'Lihat Resep',
+                    backgroundColor: const Color(0xFFE3F5EA),
+                    pressedBackgroundColor: const Color(0xFF0A5A40),
+                    foregroundColor: const Color(0xFF0E6E4E),
+                    pressedForegroundColor: Colors.white,
+                    borderColor: const Color(0xFFB7E4C7),
+                    height: 48,
+                    onTap: () {
+                      Navigator.pop(modalCtx);
+                      final id = doc.recipeId;
+                      if (id != null) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RecipeDetailLoader(recipeId: id),
+                          ),
+                        );
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => DetailResepPage(title: doc.name),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 _InteractiveDocButton(
                   icon: Icons.delete_rounded,
                   label: 'Hapus Dokumentasi',
@@ -426,6 +459,12 @@ class CookDocumentationPage extends StatelessWidget {
                             recipeReviewsProvider(doc.recipeId!),
                           );
                         }
+                        if (context.mounted) {
+                          AppNotification.showSuccess(
+                            context,
+                            'Dokumentasi berhasil dihapus',
+                          );
+                        }
                       }
                     }
                   },
@@ -437,85 +476,302 @@ class CookDocumentationPage extends StatelessWidget {
       },
     );
   }
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
+class _CookDocumentationPageState extends State<CookDocumentationPage> {
+  bool _selectionMode = false;
+  final Set<String> _selectedKeys = {};
+
+  String _docKey(CookDocItem doc, int index) =>
+      doc.id ?? 'local_${index}_${doc.name}';
+
+  void _toggleSelectionMode() {
+    setState(() {
+      _selectionMode = !_selectionMode;
+      if (!_selectionMode) _selectedKeys.clear();
+    });
+  }
+
+  void _toggleItem(String key) {
+    setState(() {
+      if (_selectedKeys.contains(key)) {
+        _selectedKeys.remove(key);
+      } else {
+        _selectedKeys.add(key);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<CookDocItem> docs) {
+    setState(() {
+      if (_selectedKeys.length == docs.length) {
+        _selectedKeys.clear();
+      } else {
+        _selectedKeys.clear();
+        for (var i = 0; i < docs.length; i++) {
+          _selectedKeys.add(_docKey(docs[i], i));
+        }
+      }
+    });
+  }
+
+  Future<void> _confirmBatchDelete(List<CookDocItem> docs) async {
+    final targets = <CookDocItem>[];
+    for (var i = 0; i < docs.length; i++) {
+      if (_selectedKeys.contains(_docKey(docs[i], i))) {
+        targets.add(docs[i]);
+      }
+    }
+    if (targets.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (confirmCtx) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
         backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leadingWidth: 56,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFE2E8F0),
-                  width: 1.2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEF2F2),
+                  shape: BoxShape.circle,
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x060F172A),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+                child: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFDC2626),
+                  size: 24,
+                ),
               ),
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
-                  child: const Center(
-                    child: Icon(
-                      Icons.chevron_left_rounded,
-                      size: 24,
-                      color: Color(0xFF0F172A),
+              const SizedBox(height: 16),
+              Text(
+                'Hapus ${targets.length} Dokumentasi?',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Dokumentasi terpilih akan dihapus secara permanen',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: AppTextStyles.fontFamily,
+                  fontSize: 13,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(confirmCtx, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Hapus',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-        title: const Text(
-          'Dokumentasi Masak',
-          style: TextStyle(
-            fontFamily: AppTextStyles.fontFamily,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        actions: [
-          AppWebRefreshButton(
-            onRefresh: () => CookDocService.instance.loadFromServer(),
-          ),
-          const SizedBox(width: 8),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(
-            color: const Color(0xFFE2E8F0),
-            height: 1,
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(confirmCtx, false),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF64748B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
-      body: ListenableBuilder(
-        listenable: CookDocService.instance,
-        builder: (context, _) {
-          final docs = CookDocService.instance.items;
-          return AppRefresh(
-            onRefresh: () => CookDocService.instance.loadFromServer(),
-            child: docs.isEmpty
+    );
+
+    if (confirmed == true && mounted) {
+      for (final doc in targets) {
+        if (doc.id != null) {
+          await CookDocService.instance.removeCookDoc(doc.id!);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedKeys.clear();
+        _selectionMode = false;
+      });
+      AppNotification.showSuccess(
+        context,
+        '${targets.length} dokumentasi berhasil dihapus',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: CookDocService.instance,
+      builder: (context, _) {
+        final docs = CookDocService.instance.items;
+        final allSelected =
+            docs.isNotEmpty && _selectedKeys.length == docs.length;
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFFAFCFA),
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            leadingWidth: 56,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Center(
+                child: _selectionMode
+                    ? InkWell(
+                        onTap: _toggleSelectionMode,
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      )
+                    : const AppBackButton(size: 40, iconSize: 24),
+              ),
+            ),
+            title: Text(
+              _selectionMode
+                  ? '${_selectedKeys.length} Dipilih'
+                  : 'Dokumentasi Masak',
+              style: const TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            actions: [
+              if (_selectionMode && docs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: TextButton(
+                    onPressed: () => _toggleSelectAll(docs),
+                    child: Text(
+                      allSelected ? 'Batal Semua' : 'Pilih Semua',
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF084E38),
+                      ),
+                    ),
+                  ),
+                )
+              else ...[
+                AppWebRefreshButton(
+                  onRefresh: () => CookDocService.instance.loadFromServer(),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(0.7),
+              child: Container(
+                color: const Color(0x0D0F172A),
+                height: 0.7,
+              ),
+            ),
+          ),
+          bottomNavigationBar: _selectionMode && _selectedKeys.isNotEmpty
+              ? Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _confirmBatchDelete(docs),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                        label: Text(
+                          'Hapus (${_selectedKeys.length})',
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          body: AppPageBackground(
+            child: SafeArea(
+              bottom: false,
+              child: AppRefresh(
+                onRefresh: () => CookDocService.instance.loadFromServer(),
+                child: docs.isEmpty
                 ? LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -580,25 +836,37 @@ class CookDocumentationPage extends StatelessWidget {
             itemCount: docs.length,
             itemBuilder: (context, index) {
               final doc = docs[index];
+              final key = _docKey(doc, index);
+              final isSelected = _selectedKeys.contains(key);
               final hasLocal =
                   doc.photoPath != null && File(doc.photoPath!).existsSync();
-              const placeholder = ColoredBox(
-                color: Color(0xFFE2E8F0),
-                child: Center(
-                  child: Icon(
-                    Icons.restaurant_rounded,
-                    color: Color(0xFF94A3B8),
-                    size: 36,
-                  ),
-                ),
-              );
+              const placeholder = RecipeImagePlaceholder(compact: true);
 
               return GestureDetector(
-                onTap: () => showDocDetailModal(context, doc),
+                onLongPress: () {
+                  if (!_selectionMode) {
+                    setState(() {
+                      _selectionMode = true;
+                      _selectedKeys.add(key);
+                    });
+                  }
+                },
+                onTap: () {
+                  if (_selectionMode) {
+                    _toggleItem(key);
+                    return;
+                  }
+                  CookDocumentationPage.showDocDetailModal(context, doc);
+                },
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFF084E38)
+                          : const Color(0xFFE2E8F0),
+                      width: isSelected ? 2 : 1,
+                    ),
                     boxShadow: const [
                       BoxShadow(
                         color: Color(0x120F172A),
@@ -677,6 +945,26 @@ class CookDocumentationPage extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (_selectionMode)
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isSelected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 22,
+                                color: isSelected
+                                    ? const Color(0xFF084E38)
+                                    : const Color(0xFF94A3B8),
+                              ),
+                            ),
+                          ),
                         if (doc.rating > 0)
                           Positioned(
                             top: 8,
@@ -719,9 +1007,11 @@ class CookDocumentationPage extends StatelessWidget {
               );
             },
           ),
-        );
-      },
+        ),
       ),
+      ),
+    );
+      },
     );
   }
 }

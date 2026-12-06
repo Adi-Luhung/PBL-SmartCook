@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/services/profile_photo_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_notification.dart';
 import '../../../data/models.dart';
 import 'photo_crop_page.dart';
 
@@ -61,11 +62,9 @@ class _ProfilePhotoHeaderState extends State<ProfilePhotoHeader> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Gagal mengambil foto. Silakan coba lagi.'),
-            backgroundColor: Colors.red,
-          ),
+        AppNotification.showError(
+          context,
+          'Gagal mengambil foto. Silakan coba lagi',
         );
       }
     } finally {
@@ -107,11 +106,9 @@ class _ProfilePhotoHeaderState extends State<ProfilePhotoHeader> {
         await ProfilePhotoService.instance.clearPhoto();
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gagal menghapus foto. Silakan coba lagi.'),
-              backgroundColor: Colors.red,
-            ),
+          AppNotification.showError(
+            context,
+            'Gagal menghapus foto. Silakan coba lagi',
           );
         }
       } finally {

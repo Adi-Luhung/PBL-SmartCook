@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_notification.dart';
 
 /// Halaman crop foto profil — mekanisme natural seperti WhatsApp & Instagram:
 /// - Foto asli ditampilkan secara proporsional sesuai rasio aslinya (portrait/landscape/persegi).
@@ -106,11 +107,9 @@ class _PhotoCropPageState extends State<PhotoCropPage> {
       if (mounted) Navigator.of(context).pop(outputFile.path);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menyimpan foto: $e'),
-            backgroundColor: Colors.red,
-          ),
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan foto: $e',
         );
       }
     } finally {
