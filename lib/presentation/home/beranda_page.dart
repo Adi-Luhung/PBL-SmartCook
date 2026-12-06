@@ -7,8 +7,9 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
-import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/app_brand_top_bar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/actions.dart';
@@ -60,58 +61,9 @@ class BerandaPage extends ConsumerWidget {
   }
 
   Widget _buildTopBar(WidgetRef ref) {
-    return Container(
-      color: Colors.white,
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'Smart',
-                      style: TextStyle(color: Color(0xFF0F172A)),
-                    ),
-                    TextSpan(
-                      text: 'Cook',
-                      style: TextStyle(color: Color(0xFF084E38)),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppWebRefreshButton(onRefresh: () => _handleRefresh(ref)),
-                  InkWell(
-                    onTap: () => onNavigate(3),
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Tooltip(
-                      message: 'Profil',
-                      child: ProfileAvatar(radius: 18, iconSize: 20),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppBrandTopBar(
+      onRefresh: () => _handleRefresh(ref),
+      onProfileTap: () => onNavigate(3),
     );
   }
 
@@ -191,10 +143,11 @@ class BerandaPage extends ConsumerWidget {
       listenable: BookmarkService.instance,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFFF8F9FC),
-          body: Column(
-            children: [
-              _buildTopBar(ref),
+          backgroundColor: const Color(0xFFFAFCFA),
+          body: AppPageBackground(
+            child: Column(
+              children: [
+                _buildTopBar(ref),
               Expanded(
                 child: AppRefresh(
                   onRefresh: () => _handleRefresh(ref),
@@ -355,6 +308,7 @@ class BerandaPage extends ConsumerWidget {
             ),
             ],
           ),
+        ),
         );
       },
     );

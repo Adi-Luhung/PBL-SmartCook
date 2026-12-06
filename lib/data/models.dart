@@ -56,31 +56,16 @@ class RecipeMatch {
   /// URL gambar resep
   final String? imageUrl;
 
-  /// Bobot bahan utama (75%) dan bahan pelengkap / bumbu dasar (25%).
-  static const double kWeightMain = 0.75;
-  static const double kWeightComplementary = 0.25;
-
-  /// Skor kecocokan gabungan yang memperhitungkan bahan utama dan bahan pelengkap.
-  /// Bahan pelengkap berbobot lebih kecil (25%), tetapi jika belum lengkap,
-  /// skor kecocokan TIDAK AKAN mencapai 100%.
   double get combinedScore {
-    final compTotal = (totalIngredients != null && totalIngredients! > total)
-        ? (totalIngredients! - total)
-        : 0;
-
-    // Jika tidak ada data bahan pelengkap tambahan, skor murni dari bahan utama
-    if (compTotal <= 0) {
-      return score.clamp(0.0, 1.0);
+    if (totalIngredients != null && totalIngredients! > 0) {
+      final matchedCount =
+          matchedNames.isNotEmpty ? matchedNames.length : matched;
+      return (matchedCount / totalIngredients!).clamp(0.0, 1.0);
     }
-
-    // Bahan pelengkap yang dimiliki pengguna (jika user memilih bumbu di input bahan)
-    final compMatched = (matchedNames.length > matched)
-        ? (matchedNames.length - matched)
-        : 0;
-    final compRatio = (compMatched / compTotal).clamp(0.0, 1.0);
-    final mainScore = score.clamp(0.0, 1.0);
-
-    return (mainScore * kWeightMain) + (compRatio * kWeightComplementary);
+    if (total > 0) {
+      return (matched / total).clamp(0.0, 1.0);
+    }
+    return score.clamp(0.0, 1.0);
   }
 
   int get percent => (combinedScore * 100).round().clamp(0, 100);

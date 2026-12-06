@@ -8,8 +8,10 @@ import '../../core/services/bookmark_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
-import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/app_brand_top_bar.dart';
+import '../../core/widgets/recipe_image_placeholder.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/actions.dart';
@@ -49,11 +51,13 @@ class EksplorasiPage extends ConsumerStatefulWidget {
   const EksplorasiPage({
     super.key,
     this.onProfileTap,
+    this.onHomeTap,
     this.searchKeyword = '',
     this.searchRequestId = 0,
   });
 
   final VoidCallback? onProfileTap;
+  final VoidCallback? onHomeTap;
   final String searchKeyword;
   final int searchRequestId;
 
@@ -343,70 +347,19 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
         final searchResults = _searchResults;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8F9FC),
-          body: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => FocusScope.of(context).unfocus(),
-            child: Column(
+          backgroundColor: const Color(0xFFFAFCFA),
+          body: AppPageBackground(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => FocusScope.of(context).unfocus(),
+              child: Column(
               children: [
-                Container(
-                  color: Colors.white,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: const BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: Color(0xFFF1F5F9),
-                            width: 1.2,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          RichText(
-                            text: const TextSpan(
-                              style: TextStyle(
-                                fontFamily: AppTextStyles.fontFamily,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: 'Smart',
-                                  style: TextStyle(color: Color(0xFF0F172A)),
-                                ),
-                                TextSpan(
-                                  text: 'Cook',
-                                  style: TextStyle(color: Color(0xFF084E38)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AppWebRefreshButton(onRefresh: _handleRefresh),
-                              InkWell(
-                                onTap: _openProfile,
-                                borderRadius: BorderRadius.circular(20),
-                                child: const Tooltip(
-                                  message: 'Profil',
-                                  child: ProfileAvatar(radius: 18, iconSize: 20),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                AppBrandTopBar(
+                  onRefresh: _handleRefresh,
+                  onProfileTap: _openProfile,
+                  onLogoTap: widget.onHomeTap ??
+                      () => Navigator.of(context)
+                          .popUntil((route) => route.isFirst),
                 ),
                 Expanded(
                   child: AppRefresh(
@@ -756,6 +709,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                 ],
               ),
             ),
+            ),
         );
       },
     );
@@ -813,10 +767,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
           children: [
             Stack(
               children: [
-                Container(
+                SizedBox(
                   height: 190,
                   width: double.infinity,
-                  color: const Color(0xFFE8EEFB),
                   child: recipe.imageUrl != null
                       ? Image.network(
                           recipe.imageUrl!,
@@ -827,11 +780,11 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                                   recipe.imageAsset!,
                                   fit: BoxFit.cover,
                                 )
-                              : const SizedBox.expand(),
+                              : const RecipeImagePlaceholder(),
                         )
                       : (recipe.imageAsset != null
                             ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
-                            : null),
+                            : const RecipeImagePlaceholder()),
                 ),
                 Positioned(
                   top: 8,
@@ -1041,10 +994,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Container(
+              child: SizedBox(
                 width: 76,
                 height: 76,
-                color: const Color(0xFFE8EEFB),
                 child: recipe.imageUrl != null
                     ? Image.network(
                         recipe.imageUrl!,
@@ -1052,11 +1004,11 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                         errorBuilder: (context, error, stackTrace) =>
                             recipe.imageAsset != null
                             ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
-                            : const SizedBox.expand(),
+                            : const RecipeImagePlaceholder(compact: true),
                       )
                     : (recipe.imageAsset != null
                           ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
-                          : null),
+                          : const RecipeImagePlaceholder(compact: true)),
               ),
             ),
             const SizedBox(width: 12),

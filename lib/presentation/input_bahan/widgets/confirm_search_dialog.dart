@@ -49,36 +49,12 @@ class ConfirmSearchDialog extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'Cari Resep Sekarang',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Temukan rekomendasi hidangan lezat yang paling pas dengan bahan yang sudah kamu siapkan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w400,
-                color: Color(0xFF64748B),
-                height: 1.45,
-              ),
-            ),
             if (count != null && count > 0) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 6,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE8FAF0),
@@ -92,14 +68,38 @@ class ConfirmSearchDialog extends StatelessWidget {
                   '$count Bahan Terpilih',
                   style: const TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF084E38),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            const Text(
+              'Cari Resep Sekarang',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Temukan resep yang sesuai dengan bahan pilihanmu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFF64748B),
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 22),
             Container(
               width: double.infinity,
               height: 52,

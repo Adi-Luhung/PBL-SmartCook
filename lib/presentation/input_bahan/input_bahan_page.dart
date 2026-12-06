@@ -7,8 +7,10 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/ingredient_classifier.dart';
 import '../../core/utils/text_utils.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
-import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/app_brand_top_bar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/confirm_search_dialog.dart';
@@ -265,6 +267,7 @@ class InputBahanPage extends ConsumerStatefulWidget {
     this.onSearchRecipesWithIngredients,
     this.onBottomNavTap,
     this.onProfileTap,
+    this.onHomeTap,
     this.showBottomNav = false,
   });
 
@@ -272,6 +275,7 @@ class InputBahanPage extends ConsumerStatefulWidget {
   final ValueChanged<List<String>>? onSearchRecipesWithIngredients;
   final ValueChanged<int>? onBottomNavTap;
   final VoidCallback? onProfileTap;
+  final VoidCallback? onHomeTap;
   final bool showBottomNav;
 
   @override
@@ -337,15 +341,11 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
   }
 
   void _showNotification(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? AppColors.danger : AppColors.primary,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    if (isError) {
+      AppNotification.showError(context, message);
+    } else {
+      AppNotification.showInfo(context, message);
+    }
   }
 
   Future<void> _addTyped([String? manualName]) async {
@@ -447,58 +447,10 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
   }
 
   Widget _buildTopBar() {
-    return Container(
-      color: Colors.white,
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'Smart',
-                      style: TextStyle(color: Color(0xFF0F172A)),
-                    ),
-                    TextSpan(
-                      text: 'Cook',
-                      style: TextStyle(color: Color(0xFF084E38)),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppWebRefreshButton(onRefresh: _handleRefresh),
-                  InkWell(
-                    onTap: _openProfile,
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Tooltip(
-                      message: 'Profil',
-                      child: ProfileAvatar(radius: 18, iconSize: 20),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppBrandTopBar(
+      onRefresh: _handleRefresh,
+      onProfileTap: _openProfile,
+      onLogoTap: widget.onHomeTap ?? () => widget.onBottomNavTap?.call(0),
     );
   }
 
@@ -1197,10 +1149,11 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FC),
-      body: Column(
-        children: [
-          _buildTopBar(),
+      backgroundColor: const Color(0xFFFAFCFA),
+      body: AppPageBackground(
+        child: Column(
+          children: [
+            _buildTopBar(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Column(
@@ -1211,6 +1164,13 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                   key: const ValueKey('header_section'),
                   child: _buildHeader(compact: _selected.isNotEmpty),
                 ),
+                if (_selected.isNotEmpty) ...[
+                  const SizedBox(key: ValueKey('space_after_header_selected'), height: 6),
+                  KeyedSubtree(
+                    key: const ValueKey('selected_ingredients_section'),
+                    child: _buildSelectedIngredientsCard(),
+                  ),
+                ],
                 SizedBox(
                   key: const ValueKey('space_after_header'),
                   height: _selected.isNotEmpty ? 6 : 10,
@@ -1222,13 +1182,6 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
                     isLoading: catalog.isLoading,
                   ),
                 ),
-                if (_selected.isNotEmpty) ...[
-                  const SizedBox(key: ValueKey('space_after_search'), height: 6),
-                  KeyedSubtree(
-                    key: const ValueKey('selected_ingredients_section'),
-                    child: _buildSelectedIngredientsCard(),
-                  ),
-                ],
                 const SizedBox(key: ValueKey('space_after_selected'), height: 6),
                 KeyedSubtree(
                   key: const ValueKey('category_filter_section'),
@@ -1271,6 +1224,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
           ),
           _buildBottomCta(isSeasoningOnly: isSeasoningOnly),
         ],
+      ),
       ),
       bottomNavigationBar: widget.showBottomNav
           ? AppBottomNav(

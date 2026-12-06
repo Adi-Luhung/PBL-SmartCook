@@ -7,8 +7,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
+import '../../core/widgets/app_page_background.dart';
 import '../../core/widgets/app_refresh.dart';
-import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/app_brand_top_bar.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/actions.dart';
@@ -23,10 +24,12 @@ class RecommendationPage extends ConsumerStatefulWidget {
     super.key,
     this.onAddIngredients,
     this.onProfileTap,
+    this.onHomeTap,
   });
 
   final VoidCallback? onAddIngredients;
   final VoidCallback? onProfileTap;
+  final VoidCallback? onHomeTap;
 
   @override
   ConsumerState<RecommendationPage> createState() => _RecommendationPageState();
@@ -107,21 +110,21 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   void _showCookingModal(RecipeMatch recipe) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 36,
                     height: 4,
                     decoration: BoxDecoration(
                       color: const Color(0xFFE2E8F0),
@@ -129,66 +132,63 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE8F7F0),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.outdoor_grill_outlined,
-                        color: Color(0xFF084E38),
-                        size: 24,
-                      ),
+                const SizedBox(height: 14),
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F5EF),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFD1FAE5),
+                      width: 1.5,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Siap Memasak!',
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF0D7C55),
-                            ),
-                          ),
-                          Text(
-                            recipe.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Ikuti panduan langkah demi langkah untuk menyajikan hidangan lezat dan bernutrisi ini.',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 14,
-                    color: Color(0xFF64748B),
-                    height: 1.4,
+                  ),
+                  child: const Icon(
+                    Icons.outdoor_grill_rounded,
+                    color: Color(0xFF084E38),
+                    size: 22,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 10),
+                const Text(
+                  'Siap Memasak',
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF059669),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  recipe.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Ikuti panduan langkah demi langkah untuk resep ini',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
+                  height: 44,
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(ctx).pop();
@@ -206,9 +206,32 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                       'Mulai Panduan Masak',
                       style: TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF475569),
                       ),
                     ),
                   ),
@@ -460,15 +483,20 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${filtered.length} Resep Ditemukan',
-                  style: const TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF334155),
+                Expanded(
+                  child: Text(
+                    '${filtered.length} Resep Ditemukan',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 10),
                 PopupMenuButton<_RecommendationSort>(
                   tooltip: 'Urutkan Resep',
                   position: PopupMenuPosition.under,
@@ -596,17 +624,10 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                           color: Color(0xFF0E6E4E),
                         ),
                         const SizedBox(width: 5),
-                        const Text(
-                          'Urutkan: ',
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
                         Text(
                           _sortLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
                             fontSize: 11.5,
@@ -669,13 +690,14 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
     return ListenableBuilder(
       listenable: BookmarkService.instance,
       builder: (context, _) => Scaffold(
-        backgroundColor: const Color(0xFFF8F9FC),
-        body: Column(
-          children: [
-            _buildTopBar(),
-            Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF8F9FC),
+        backgroundColor: const Color(0xFFFAFCFA),
+        body: AppPageBackground(
+          child: Column(
+            children: [
+              _buildTopBar(),
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.transparent,
                 border: Border(
                   bottom: BorderSide(
                     color: Color(0xFFE2E8F0),
@@ -718,6 +740,7 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -747,58 +770,154 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFBBF7D0)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: const BoxDecoration(
-              color: Color(0xFFDCFCE7),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.psychology_outlined,
-              color: Color(0xFF059669),
-              size: 20,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDCFCE7),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  color: Color(0xFF084E38),
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Filter Diet',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF064E3B),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Text(
+                  dietCategory ?? 'Maintenance',
+                  style: const TextStyle(
+                    fontFamily: AppTextStyles.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF084E38),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          const SizedBox(height: 10),
+          Container(
+            height: 1,
+            color: const Color(0xFFD1FAE5),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Filter Diet Personal: ',
+                      'Batas Kalori',
                       style: TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 12,
-                        color: Color(0xFF065F46),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF059669),
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      dietCategory ?? 'Maintenance',
+                      '≤ $budget kkal',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF047857),
+                        color: Color(0xFF064E3B),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Batas: $budget kkal/porsi (BMI: ${profile.bmi!.toStringAsFixed(1)} • TDEE: ${profile.tdee?.round() ?? '-'} kkal)',
-                  style: const TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 11,
-                    color: Color(0xFF059669),
-                    fontWeight: FontWeight.w500,
-                  ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'BMI',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      profile.bmi!.toStringAsFixed(1),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF064E3B),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'TDEE',
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF059669),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${profile.tdee?.round() ?? '-'} kkal',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF064E3B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -806,59 +925,11 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
   }
 
   Widget _buildTopBar() {
-    return Container(
-      color: Colors.white,
-      child: SafeArea(
-        bottom: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'Smart',
-                      style: TextStyle(color: Color(0xFF0F172A)),
-                    ),
-                    TextSpan(
-                      text: 'Cook',
-                      style: TextStyle(color: Color(0xFF084E38)),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppWebRefreshButton(onRefresh: _handleRefresh),
-                  InkWell(
-                    onTap: _openProfile,
-                    borderRadius: BorderRadius.circular(20),
-                    child: const Tooltip(
-                      message: 'Profil',
-                      child: ProfileAvatar(radius: 18, iconSize: 20),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppBrandTopBar(
+      onRefresh: _handleRefresh,
+      onProfileTap: _openProfile,
+      onLogoTap: widget.onHomeTap ??
+          () => Navigator.of(context).popUntil((route) => route.isFirst),
     );
   }
 
@@ -939,8 +1010,9 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
 
   Widget _buildIngredientsChips(List<String> ingredients) {
     return SizedBox(
-      height: 40,
+      height: 44,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           GestureDetector(
             key: const ValueKey('add_ingredient_chip_button'),
@@ -980,60 +1052,76 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
           const SizedBox(width: 8),
           Container(
             width: 1.5,
-            height: 20,
+            height: 22,
             decoration: BoxDecoration(
               color: const Color(0xFFCBD5E1),
               borderRadius: BorderRadius.circular(1),
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: const EdgeInsets.only(left: 8, right: 12, top: 2),
-              itemCount: ingredients.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final name = ingredients[index];
-                final isRed = _toggledRedIngredients.contains(name);
-                return Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 6),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      GestureDetector(
-                        onTap: () => _toggleIngredientColor(name),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isRed
-                                ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFE2EBF8),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isRed
-                                  ? const Color(0xFFEF4444)
-                                  : Colors.transparent,
-                              width: 1.2,
+            child: ClipRect(
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Colors.transparent,
+                    Colors.white,
+                    Colors.white,
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.04, 0.94, 1.0],
+                ).createShader(bounds),
+                blendMode: BlendMode.dstIn,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  clipBehavior: Clip.hardEdge,
+                  padding: const EdgeInsets.only(left: 10, right: 14),
+                  itemCount: ingredients.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final name = ingredients[index];
+                    final isRed = _toggledRedIngredients.contains(name);
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4, right: 6),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            GestureDetector(
+                              onTap: () => _toggleIngredientColor(name),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isRed
+                                      ? const Color(0xFFFEE2E2)
+                                      : const Color(0xFFE2EBF8),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isRed
+                                        ? const Color(0xFFEF4444)
+                                        : Colors.transparent,
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontFamily: AppTextStyles.fontFamily,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isRed
+                                        ? const Color(0xFFDC2626)
+                                        : const Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            name,
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isRed
-                                  ? const Color(0xFFDC2626)
-                                  : const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ),
-                      ),
                       Positioned(
                         top: -5,
                         right: -5,
@@ -1070,13 +1158,16 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
                           ),
                         ),
                       ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
             ),
           ),
-        ],
+        ),
+      ),
+    ],
       ),
     );
   }

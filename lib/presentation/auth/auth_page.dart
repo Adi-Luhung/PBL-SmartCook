@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/widgets/app_back_button.dart';
 import 'reset_password_page.dart';
 import 'widgets/login_form.dart';
 import 'widgets/register_form.dart';
@@ -85,40 +86,7 @@ class _AuthPageState extends State<AuthPage> {
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                            width: 1.2,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x060F172A),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => Navigator.of(context).pop(),
-                            child: const Center(
-                              child: Icon(
-                                Icons.chevron_left_rounded,
-                                size: 26,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: AppBackButton(size: 44, iconSize: 26),
                     ),
                   ),
                 Expanded(
