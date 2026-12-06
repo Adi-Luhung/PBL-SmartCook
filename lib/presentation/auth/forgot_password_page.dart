@@ -11,6 +11,7 @@ import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_notification.dart';
 import 'auth_page.dart';
 import 'reset_password_page.dart';
+import 'verify_otp_page.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key, this.initialEmail});
@@ -150,8 +151,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         _startCooldown(60, showWarning: false);
         AppNotification.showSuccess(
           context,
-          'Tautan pemulihan kata sandi telah dikirim ke email Anda. Silakan buka pesan di emailmu.',
+          'Kode verifikasi telah dikirim ke email',
         );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => VerifyOtpPage(email: email)));
       }
     } on AuthException catch (e) {
       if (mounted) {
