@@ -16,7 +16,7 @@ class AppNotification {
     required String message,
     String? title,
     AppNotificationType type = AppNotificationType.info,
-    Duration duration = const Duration(seconds: 5),
+    Duration duration = const Duration(milliseconds: 1900),
   }) {
     if (_activeEntry != null && _activeEntry!.mounted) {
       _activeEntry!.remove();
@@ -27,11 +27,12 @@ class AppNotification {
         Overlay.maybeOf(context, rootOverlay: true) ?? Overlay.maybeOf(context);
     if (overlay == null) return;
 
+    final cleanMessage = message.trim().replaceFirst(RegExp(r'\.+$'), '');
+
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (context) => _CenterPopupNotificationWidget(
-        message: message,
-        title: title ?? _defaultTitle(type),
+      builder: (context) => _TopToastNotificationWidget(
+        message: cleanMessage,
         type: type,
         duration: duration,
         onDismissed: () {
@@ -52,13 +53,12 @@ class AppNotification {
   static void showSuccess(
     BuildContext context,
     String message, {
-    String? title = 'Berhasil',
-    Duration duration = const Duration(milliseconds: 3200),
+    String? title,
+    Duration duration = const Duration(milliseconds: 1900),
   }) {
     show(
       context,
       message: message,
-      title: title,
       type: AppNotificationType.success,
       duration: duration,
     );
@@ -67,13 +67,12 @@ class AppNotification {
   static void showError(
     BuildContext context,
     String message, {
-    String? title = 'Perhatian',
-    Duration duration = const Duration(seconds: 5),
+    String? title,
+    Duration duration = const Duration(milliseconds: 2600),
   }) {
     show(
       context,
       message: message,
-      title: title,
       type: AppNotificationType.error,
       duration: duration,
     );
@@ -82,105 +81,87 @@ class AppNotification {
   static void showInfo(
     BuildContext context,
     String message, {
-    String? title = 'Informasi',
-    Duration duration = const Duration(seconds: 5),
+    String? title,
+    Duration duration = const Duration(milliseconds: 2000),
   }) {
     show(
       context,
       message: message,
-      title: title,
       type: AppNotificationType.info,
       duration: duration,
     );
   }
-
-  static String _defaultTitle(AppNotificationType type) {
-    switch (type) {
-      case AppNotificationType.success:
-        return 'Berhasil';
-      case AppNotificationType.error:
-        return 'Perhatian';
-      case AppNotificationType.info:
-        return 'Informasi';
-    }
-  }
 }
 
-class _CenterPopupNotificationWidget extends StatefulWidget {
-  const _CenterPopupNotificationWidget({
+class _TopToastNotificationWidget extends StatefulWidget {
+  const _TopToastNotificationWidget({
     required this.message,
     required this.type,
     required this.onDismissed,
-    this.title,
-    this.duration = const Duration(seconds: 5),
+    this.duration = const Duration(milliseconds: 1900),
   });
 
   final String message;
-  final String? title;
   final AppNotificationType type;
   final VoidCallback onDismissed;
   final Duration duration;
 
   @override
-  State<_CenterPopupNotificationWidget> createState() =>
-      _CenterPopupNotificationWidgetState();
+  State<_TopToastNotificationWidget> createState() =>
+      _TopToastNotificationWidgetState();
 }
 
-class _CenterPopupNotificationWidgetState
-    extends State<_CenterPopupNotificationWidget>
+class _TopToastNotificationWidgetState
+    extends State<_TopToastNotificationWidget>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animController;
   late final Animation<double> _fadeAnimation;
-  late final Animation<double> _cardScaleAnimation;
-  late final Animation<double> _circleScaleAnimation;
-  late final Animation<double> _checkAnimation;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<Offset> _slideAnimation;
   Timer? _timer;
+  bool _dismissed = false;
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 220),
+      reverseDuration: const Duration(milliseconds: 150),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+    _fadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeIn,
+    );
+
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeIn,
       ),
     );
 
-    _cardScaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, -0.35),
+      end: Offset.zero,
+    ).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeOutBack),
+        curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       ),
     );
 
-    _circleScaleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.12, 0.58, curve: Curves.easeOutBack),
-      ),
-    );
-
-    _checkAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.35, 0.95, curve: Curves.easeInOutCubic),
-      ),
-    );
-
     _animController.forward();
-
-    _timer = Timer(widget.duration, () {
-      _dismiss();
-    });
+    _timer = Timer(widget.duration, _dismiss);
   }
 
   void _dismiss() {
+    if (_dismissed) return;
+    _dismissed = true;
     _timer?.cancel();
     if (mounted) {
       _animController.reverse().then((_) {
@@ -198,47 +179,47 @@ class _CenterPopupNotificationWidgetState
     super.dispose();
   }
 
-  Color get _buttonColor {
+  Color get _accentColor {
     switch (widget.type) {
       case AppNotificationType.success:
         return const Color(0xFF084E38);
       case AppNotificationType.error:
         return const Color(0xFFDC2626);
       case AppNotificationType.info:
-        return const Color(0xFF084E38);
+        return const Color(0xFF0284C7);
     }
   }
 
-  Color get _titleColor {
+  Color get _cardBgColor {
     switch (widget.type) {
       case AppNotificationType.success:
-        return const Color(0xFF084E38);
-      case AppNotificationType.error:
-        return const Color(0xFFDC2626);
-      case AppNotificationType.info:
-        return const Color(0xFF084E38);
-    }
-  }
-
-  Color get _iconBgColor {
-    switch (widget.type) {
-      case AppNotificationType.success:
-        return const Color(0xFFE8F5E9);
+        return const Color(0xFFF0FDF4);
       case AppNotificationType.error:
         return const Color(0xFFFEF2F2);
       case AppNotificationType.info:
-        return const Color(0xFFE8F5E9);
+        return const Color(0xFFF0F9FF);
     }
   }
 
-  Color get _iconColor {
+  Color get _borderColor {
     switch (widget.type) {
       case AppNotificationType.success:
-        return const Color(0xFF084E38);
+        return const Color(0xFF86EFAC);
       case AppNotificationType.error:
-        return const Color(0xFFDC2626);
+        return const Color(0xFFFECACA);
       case AppNotificationType.info:
-        return const Color(0xFF084E38);
+        return const Color(0xFFBAE6FD);
+    }
+  }
+
+  Color get _textColor {
+    switch (widget.type) {
+      case AppNotificationType.success:
+        return const Color(0xFF064E3B);
+      case AppNotificationType.error:
+        return const Color(0xFF7F1D1D);
+      case AppNotificationType.info:
+        return const Color(0xFF0C4A6E);
     }
   }
 
@@ -247,7 +228,7 @@ class _CenterPopupNotificationWidgetState
       case AppNotificationType.success:
         return Icons.check_rounded;
       case AppNotificationType.error:
-        return Icons.error_outline_rounded;
+        return Icons.priority_high_rounded;
       case AppNotificationType.info:
         return Icons.info_outline_rounded;
     }
@@ -255,186 +236,89 @@ class _CenterPopupNotificationWidgetState
 
   @override
   Widget build(BuildContext context) {
-    final isSuccess = widget.type == AppNotificationType.success;
+    final topInset = MediaQuery.of(context).viewPadding.top;
 
-    return Positioned.fill(
-      child: FadeTransition(
-        opacity: _fadeAnimation,
-        child: Material(
-          color: Colors.transparent,
-          child: Stack(
-            fit: StackFit.expand,
-            alignment: Alignment.center,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _dismiss,
-                child: Container(color: Colors.black.withValues(alpha: 0.45)),
-              ),
-              Center(
-                child: ScaleTransition(
-                  scale: _cardScaleAnimation,
-                  child: Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      28,
-                      24,
-                      isSuccess ? 28 : 22,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33000000),
-                          blurRadius: 28,
-                          offset: Offset(0, 12),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        ScaleTransition(
-                          scale: _circleScaleAnimation,
-                          child: Container(
-                            width: 68,
-                            height: 68,
+    return Positioned(
+      top: topInset + 10,
+      left: 16,
+      right: 16,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: ScaleTransition(
+            scale: _scaleAnimation,
+            child: GestureDetector(
+              onTap: _dismiss,
+              onVerticalDragEnd: (details) {
+                if ((details.primaryVelocity ?? 0) < -150) {
+                  _dismiss();
+                }
+              },
+              child: Material(
+                color: Colors.transparent,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _cardBgColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: _borderColor, width: 1.2),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x1C0F172A),
+                            blurRadius: 18,
+                            offset: Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
                             decoration: BoxDecoration(
-                              color: _iconBgColor,
+                              color: _accentColor,
                               shape: BoxShape.circle,
                             ),
-                            child: isSuccess
-                                ? AnimatedBuilder(
-                                    animation: _checkAnimation,
-                                    builder: (context, _) {
-                                      return CustomPaint(
-                                        painter: _AnimatedCheckmarkPainter(
-                                          progress: _checkAnimation.value,
-                                          color: _iconColor,
-                                        ),
-                                      );
-                                    },
-                                  )
-                                : Icon(_iconData, size: 32, color: _iconColor),
-                          ),
-                        ),
-                        if (widget.title != null &&
-                            widget.title!.isNotEmpty) ...[
-                          const SizedBox(height: 18),
-                          Text(
-                            widget.title!.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              color: _titleColor,
-                              letterSpacing: 0.8,
+                            child: Icon(
+                              _iconData,
+                              size: 18,
+                              color: Colors.white,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 10),
-                        Text(
-                          widget.message,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w400,
-                            color: Color(0xFF64748B),
-                            height: 1.45,
-                          ),
-                        ),
-                        if (!isSuccess) ...[
-                          const SizedBox(height: 24),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 46,
-                            child: ElevatedButton(
-                              onPressed: _dismiss,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _buttonColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: const Text(
-                                'Oke',
-                                style: TextStyle(
-                                  fontFamily: AppTextStyles.fontFamily,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              widget.message,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppTextStyles.fontFamily,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.1,
+                                color: _textColor,
+                                height: 1.35,
                               ),
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
-  }
-}
-
-class _AnimatedCheckmarkPainter extends CustomPainter {
-  _AnimatedCheckmarkPainter({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0.0) return;
-
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final p1 = Offset(size.width * 0.28, size.height * 0.52);
-    final p2 = Offset(size.width * 0.44, size.height * 0.68);
-    final p3 = Offset(size.width * 0.73, size.height * 0.36);
-
-    final path = Path();
-    path.moveTo(p1.dx, p1.dy);
-
-    final firstSegmentLength = (p2 - p1).distance;
-    final secondSegmentLength = (p3 - p2).distance;
-    final totalLength = firstSegmentLength + secondSegmentLength;
-    final currentLength = totalLength * progress.clamp(0.0, 1.0);
-
-    if (currentLength <= firstSegmentLength) {
-      final t = currentLength / firstSegmentLength;
-      final currentPoint = Offset.lerp(p1, p2, t)!;
-      path.lineTo(currentPoint.dx, currentPoint.dy);
-    } else {
-      path.lineTo(p2.dx, p2.dy);
-      final remaining = currentLength - firstSegmentLength;
-      final t = (remaining / secondSegmentLength).clamp(0.0, 1.0);
-      final currentPoint = Offset.lerp(p2, p3, t)!;
-      path.lineTo(currentPoint.dx, currentPoint.dy);
-    }
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AnimatedCheckmarkPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }

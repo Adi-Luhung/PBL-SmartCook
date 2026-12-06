@@ -161,6 +161,7 @@ class _MainShellState extends State<MainShell> {
         child: RecommendationPage(
           onAddIngredients: _onBackToInputBahan,
           onProfileTap: () => _goTo(3),
+          onHomeTap: () => _goTo(0),
         ),
       );
     }
@@ -174,6 +175,7 @@ class _MainShellState extends State<MainShell> {
       },
       onSearchRecipesWithIngredients: _onSearchWithIngredients,
       onProfileTap: () => _goTo(3),
+      onHomeTap: () => _goTo(0),
     );
   }
 
@@ -192,6 +194,7 @@ class _MainShellState extends State<MainShell> {
       ),
       EksplorasiPage(
         onProfileTap: () => _goTo(3),
+        onHomeTap: () => _goTo(0),
         searchKeyword: _exploreSearchKeyword,
         searchRequestId: _exploreSearchRequestId,
       ),

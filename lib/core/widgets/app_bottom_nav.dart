@@ -51,24 +51,34 @@ class AppBottomNav extends StatelessWidget {
               return Expanded(
                 child: InkWell(
                   onTap: () => onTap(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (item.customIconBuilder != null)
-                        item.customIconBuilder!(color, 24)
-                      else
-                        Icon(item.icon, color: color, size: 24),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.label,
-                        style: AppTextStyles.caption.copyWith(
-                          color: color,
-                          fontWeight: active
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (item.customIconBuilder != null)
+                            item.customIconBuilder!(color, 24)
+                          else
+                            Icon(item.icon, color: color, size: 24),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            softWrap: false,
+                            style: AppTextStyles.caption.copyWith(
+                              color: color,
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               );
