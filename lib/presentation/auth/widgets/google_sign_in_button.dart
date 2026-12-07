@@ -28,6 +28,7 @@ class GoogleSignInButton extends StatefulWidget {
 class _GoogleSignInButtonState extends State<GoogleSignInButton>
     with WidgetsBindingObserver {
   bool _loading = false;
+  bool _handledSuccess = false;
   StreamSubscription<AuthState>? _authSub;
   Timer? _resumeCheckTimer;
 
@@ -37,7 +38,9 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton>
     WidgetsBinding.instance.addObserver(this);
 
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-      if (data.session != null && mounted) {
+      if (data.session != null && !_handledSuccess && mounted) {
+        _handledSuccess = true;
+        _resumeCheckTimer?.cancel();
         setState(() => _loading = false);
         widget.onSuccess?.call();
       }
@@ -56,10 +59,11 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _loading) {
       _resumeCheckTimer?.cancel();
-      _resumeCheckTimer = Timer(const Duration(seconds: 2), () {
-        if (!mounted) return;
+      _resumeCheckTimer = Timer(const Duration(seconds: 3), () {
+        if (!mounted || _handledSuccess) return;
         final currentSession = Supabase.instance.client.auth.currentSession;
         if (currentSession != null) {
+          _handledSuccess = true;
           setState(() => _loading = false);
           widget.onSuccess?.call();
         } else {
@@ -94,6 +98,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton>
   }
 
   Future<void> _handleGoogleSignIn() async {
+    _handledSuccess = false;
     setState(() => _loading = true);
 
     try {
@@ -109,6 +114,9 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton>
       final launched = await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: redirectTo,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
         queryParams: const {'prompt': 'select_account'},
       );
 

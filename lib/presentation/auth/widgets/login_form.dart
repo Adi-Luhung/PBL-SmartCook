@@ -344,11 +344,6 @@ class _LoginFormState extends State<LoginForm> {
         GoogleSignInButton(
           label: 'Masuk dengan Google',
           onError: (err) => setState(() => _error = err),
-          onSuccess: () {
-            if (mounted && Navigator.canPop(context)) {
-              Navigator.of(context).pop();
-            }
-          },
         ),
         const SizedBox(height: 28),
         Row(

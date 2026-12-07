@@ -411,11 +411,6 @@ class _RegisterFormState extends State<RegisterForm> {
         GoogleSignInButton(
           label: 'Daftar dengan Google',
           onError: (err) => setState(() => _error = err),
-          onSuccess: () {
-            if (mounted && Navigator.canPop(context)) {
-              Navigator.of(context).pop();
-            }
-          },
         ),
         const SizedBox(height: 28),
         Row(
