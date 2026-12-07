@@ -74,7 +74,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _dietNon,
   ];
 
-  static const _pageSize = 15;
+  static const _pageSize = 20;
   static const _mixPageSize = 10;
   static const _searchPageSize = 20;
 
@@ -130,7 +130,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
-    if (pos.pixels < pos.maxScrollExtent - 250) return;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
 
     if (_searchQuery.trim().isNotEmpty) {
       if (_hasMoreSearch && !_loadingSearch && !_loadingMoreSearch) {
@@ -885,31 +885,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
 
     if (hasMore) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Center(
-          child: OutlinedButton.icon(
-            onPressed: onLoadMore,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF084E38),
-              side: const BorderSide(color: Color(0xFF084E38)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            ),
-            icon: const Icon(Icons.expand_more_rounded, size: 18),
-            label: const Text(
-              'Muat Lebih Banyak',
-              style: TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      );
+      return const SizedBox(height: 16);
     }
 
     return const Padding(
