@@ -1,7 +1,13 @@
+import '../core/utils/nutrition.dart';
+
 /// Model data SmartCook (hasil query Supabase).
 
 class IngredientHit {
-  const IngredientHit({required this.id, required this.name, required this.sim});
+  const IngredientHit({
+    required this.id,
+    required this.name,
+    required this.sim,
+  });
 
   final int id;
   final String name;
@@ -21,6 +27,8 @@ class RecipeMatch {
     required this.matchedNames,
     this.kalori,
     this.beratG,
+    this.totalIngredients,
+    this.imageUrl,
   });
 
   /// Total kalori & berat seluruh bahan resep (bukan per porsi).
@@ -42,48 +50,75 @@ class RecipeMatch {
   final double score;
   final List<String> matchedNames;
 
-  int get percent => (score * 100).round().clamp(0, 100);
+  /// Jumlah seluruh bahan resep (termasuk bumbu & bahan pelengkap).
+  final int? totalIngredients;
 
-  RecipeMatch withNutrition({double? kalori, double? beratG}) => RecipeMatch(
-        id: id,
-        title: title,
-        category: category,
-        totalSteps: totalSteps,
-        matched: matched,
-        total: total,
-        score: score,
-        matchedNames: matchedNames,
-        kalori: kalori,
-        beratG: beratG,
-      );
+  /// URL gambar resep
+  final String? imageUrl;
+
+  double get combinedScore {
+    if (totalIngredients != null && totalIngredients! > 0) {
+      final matchedCount =
+          matchedNames.isNotEmpty ? matchedNames.length : matched;
+      return (matchedCount / totalIngredients!).clamp(0.0, 1.0);
+    }
+    if (total > 0) {
+      return (matched / total).clamp(0.0, 1.0);
+    }
+    return score.clamp(0.0, 1.0);
+  }
+
+  int get percent => (combinedScore * 100).round().clamp(0, 100);
+
+  RecipeMatch withNutrition({
+    double? kalori,
+    double? beratG,
+    int? totalIngredients,
+    String? imageUrl,
+  }) => RecipeMatch(
+    id: id,
+    title: title,
+    category: category,
+    totalSteps: totalSteps,
+    matched: matched,
+    total: total,
+    score: score,
+    matchedNames: matchedNames,
+    kalori: kalori ?? this.kalori,
+    beratG: beratG ?? this.beratG,
+    totalIngredients: totalIngredients ?? this.totalIngredients,
+    imageUrl: imageUrl ?? this.imageUrl,
+  );
 
   RecipeSummary toSummary() => RecipeSummary(
-        id: id,
-        title: title,
-        category: category,
-        totalSteps: totalSteps,
-        totalIngredients: total,
-        kalori: kalori,
-        beratG: beratG,
-      );
+    id: id,
+    title: title,
+    category: category,
+    totalSteps: totalSteps,
+    totalIngredients: totalIngredients ?? total,
+    kalori: kalori,
+    beratG: beratG,
+    imageUrl: imageUrl,
+  );
 
   factory RecipeMatch.fromJson(Map<String, dynamic> j) => RecipeMatch(
-        id: (j['id'] as num).toInt(),
-        title: j['title'] as String,
-        category: j['category'] as String?,
-        totalSteps: (j['total_steps'] as num?)?.toInt() ?? 0,
-        matched: (j['matched'] as num).toInt(),
-        total: (j['total'] as num).toInt(),
-        score: (j['score'] as num).toDouble(),
-        matchedNames: ((j['matched_names'] as List?) ?? const [])
-            .map((e) => e.toString())
-            .toList(),
-        kalori: (j['kalori'] as num?)?.toDouble(),
-        beratG: (j['berat_g'] as num?)?.toDouble(),
-      );
+    id: (j['id'] as num).toInt(),
+    title: j['title'] as String,
+    category: j['category'] as String?,
+    totalSteps: (j['total_steps'] as num?)?.toInt() ?? 0,
+    matched: (j['matched'] as num).toInt(),
+    total: (j['total'] as num).toInt(),
+    score: (j['score'] as num).toDouble(),
+    matchedNames: ((j['matched_names'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    kalori: (j['kalori'] as num?)?.toDouble(),
+    beratG: (j['berat_g'] as num?)?.toDouble(),
+    totalIngredients: (j['total_ingredients'] as num?)?.toInt(),
+    imageUrl: j['image_url'] as String?,
+  );
 }
 
-/// Ringkasan resep untuk daftar (beranda, resep disimpan).
 class RecipeSummary {
   const RecipeSummary({
     required this.id,
@@ -93,6 +128,7 @@ class RecipeSummary {
     required this.totalIngredients,
     this.kalori,
     this.beratG,
+    this.imageUrl,
   });
 
   /// Total kalori & berat seluruh bahan resep (bukan per porsi).
@@ -104,16 +140,18 @@ class RecipeSummary {
   final String? category;
   final int totalSteps;
   final int totalIngredients;
+  final String? imageUrl;
 
   factory RecipeSummary.fromJson(Map<String, dynamic> j) => RecipeSummary(
-        id: (j['id'] as num).toInt(),
-        title: j['title'] as String,
-        category: j['category'] as String?,
-        totalSteps: (j['total_steps'] as num?)?.toInt() ?? 0,
-        totalIngredients: (j['total_ingredients'] as num?)?.toInt() ?? 0,
-        kalori: (j['kalori'] as num?)?.toDouble(),
-        beratG: (j['berat_g'] as num?)?.toDouble(),
-      );
+    id: (j['id'] as num).toInt(),
+    title: j['title'] as String,
+    category: j['category'] as String?,
+    totalSteps: (j['total_steps'] as num?)?.toInt() ?? 0,
+    totalIngredients: (j['total_ingredients'] as num?)?.toInt() ?? 0,
+    kalori: (j['kalori'] as num?)?.toDouble(),
+    beratG: (j['berat_g'] as num?)?.toDouble(),
+    imageUrl: j['image_url'] as String?,
+  );
 }
 
 class RecipeDetail {
@@ -129,6 +167,7 @@ class RecipeDetail {
     this.karboG,
     this.beratG,
     this.quantities = const {},
+    this.imageUrl,
   });
 
   /// Takaran per bahan (nama baku -> mis. "2 siung"); kosong bila belum ada datanya.
@@ -150,6 +189,7 @@ class RecipeDetail {
   /// Langkah-langkah, sudah dipisah per baris dan dibersihkan dari nomor "1)".
   final List<String> steps;
   final List<String> ingredients;
+  final String? imageUrl;
 }
 
 class UserProfile {
@@ -159,7 +199,6 @@ class UserProfile {
     this.age,
     this.weightKg,
     this.heightCm,
-    this.targetKkal,
     this.activityLevel,
   });
 
@@ -168,7 +207,6 @@ class UserProfile {
   final int? age;
   final double? weightKg;
   final double? heightCm;
-  final int? targetKkal;
 
   /// Indeks tingkat aktivitas (0 = jarang bergerak ... 3 = sangat aktif).
   final int? activityLevel;
@@ -189,23 +227,50 @@ class UserProfile {
     return 'Obesitas';
   }
 
+  /// Basal Metabolic Rate (Mifflin-St Jeor)
+  double? get bmr {
+    final w = weightKg, h = heightCm, a = age, g = gender;
+    if (w == null || h == null || a == null || g == null) return null;
+    return calculateBmr(weightKg: w, heightCm: h, age: a, gender: g);
+  }
+
+  /// Total Daily Energy Expenditure (TDEE)
+  double? get tdee {
+    final b = bmr;
+    if (b == null) return null;
+    return calculateTdee(bmr: b, activityIndex: activityLevel ?? 1);
+  }
+
+  /// Kategori Diet Personal berbasis pedoman WHO
+  String? get dietCategory {
+    final b = bmi;
+    if (b == null) return null;
+    return dietCategoryFromBmi(b);
+  }
+
+  /// Anggaran kalori per makan (TDEE x rasio per makan)
+  int? get mealCalorieBudget {
+    final t = tdee, c = dietCategory;
+    if (t == null || c == null) return null;
+    return (t * getDietMealRatio(c)).round();
+  }
+
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
-        fullName: j['full_name'] as String?,
-        gender: j['gender'] as String?,
-        age: (j['age'] as num?)?.toInt(),
-        weightKg: (j['weight_kg'] as num?)?.toDouble(),
-        heightCm: (j['height_cm'] as num?)?.toDouble(),
-        targetKkal: (j['target_kkal'] as num?)?.toInt(),
-        activityLevel: (j['activity_level'] as num?)?.toInt(),
-      );
+    fullName: j['full_name'] as String?,
+    gender: j['gender'] as String?,
+    age: (j['age'] as num?)?.toInt(),
+    weightKg: (j['weight_kg'] as num?)?.toDouble(),
+    heightCm: (j['height_cm'] as num?)?.toDouble(),
+    activityLevel: (j['activity_level'] as num?)?.toInt(),
+  );
 }
 
 class CookDoc {
   const CookDoc({
     required this.id,
     required this.recipeTitle,
-    required this.imageUrl,
     required this.createdAt,
+    this.imageUrl,
     this.recipeId,
     this.rating,
     this.tags = const [],
@@ -219,7 +284,7 @@ class CookDoc {
   final String note;
   final String? recipeTitle;
 
-  /// Signed URL (berlaku sementara); null kalau gagal dibuat.
+  /// Signed URL (berlaku sementara); null jika disimpan lokal.
   final String? imageUrl;
   final DateTime createdAt;
 }
@@ -232,6 +297,7 @@ class CatalogIngredient {
     required this.category,
     required this.isStaple,
     required this.recipeCount,
+    this.imageUrl,
   });
 
   final int id;
@@ -241,13 +307,16 @@ class CatalogIngredient {
 
   /// Jumlah resep yang memakai bahan ini (dipakai untuk mengurutkan populer dulu).
   final int recipeCount;
+  final String? imageUrl;
 
-  factory CatalogIngredient.fromJson(Map<String, dynamic> j) => CatalogIngredient(
+  factory CatalogIngredient.fromJson(Map<String, dynamic> j) =>
+      CatalogIngredient(
         id: (j['id'] as num).toInt(),
         name: j['name'] as String,
         category: (j['category'] as String?) ?? 'Lainnya',
         isStaple: (j['is_staple'] as bool?) ?? false,
         recipeCount: (j['recipe_count'] as num?)?.toInt() ?? 0,
+        imageUrl: j['image_url'] as String?,
       );
 }
 
@@ -262,6 +331,8 @@ class RecipeReview {
     this.photoUrl,
     this.userId,
     this.docId,
+    this.isVerified = false,
+    this.helpfulCount = 0,
   });
 
   final String userName;
@@ -273,4 +344,6 @@ class RecipeReview {
   final String? photoUrl;
   final String? userId;
   final String? docId;
+  final bool isVerified;
+  final int helpfulCount;
 }

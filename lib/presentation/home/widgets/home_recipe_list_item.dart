@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/recipe_image_placeholder.dart';
 
 /// Item resep horizontal untuk daftar "Rekomendasi Masakan" di Beranda.
 class HomeRecipeListItem extends StatelessWidget {
@@ -11,6 +12,7 @@ class HomeRecipeListItem extends StatelessWidget {
     required this.subtitle,
     this.durationMinutes,
     required this.calories,
+    this.imageUrl,
     this.imageAsset,
     this.bookmarked = false,
     this.onBookmarkTap,
@@ -21,6 +23,7 @@ class HomeRecipeListItem extends StatelessWidget {
   final String subtitle;
   final int? durationMinutes;
   final int calories;
+  final String? imageUrl;
   final String? imageAsset;
   final bool bookmarked;
   final VoidCallback? onBookmarkTap;
@@ -46,14 +49,27 @@ class HomeRecipeListItem extends StatelessWidget {
               child: SizedBox(
                 width: 72,
                 height: 72,
-                child: imageAsset != null
-                    ? Image.asset(
-                        imageAsset!,
+                child: (imageUrl != null && imageUrl!.isNotEmpty)
+                    ? Image.network(
+                        imageUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
-                            _buildPlaceholder(),
+                            imageAsset != null
+                            ? Image.asset(
+                                imageAsset!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _buildPlaceholder(),
+                              )
+                            : _buildPlaceholder(),
                       )
-                    : _buildPlaceholder(),
+                    : (imageAsset != null
+                          ? Image.asset(
+                              imageAsset!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _buildPlaceholder(),
+                            )
+                          : _buildPlaceholder()),
               ),
             ),
             const SizedBox(width: 12),
@@ -72,11 +88,15 @@ class HomeRecipeListItem extends StatelessWidget {
                         ),
                       ),
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: onBookmarkTap,
-                        child: Icon(
-                          bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                          size: 18,
-                          color: AppColors.primary,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            bookmarked ? Icons.bookmark : Icons.bookmark_border,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -97,13 +117,17 @@ class HomeRecipeListItem extends StatelessWidget {
                         color: Color(0xFFEA580C),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '$calories kkal',
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFEA580C),
+                      Flexible(
+                        child: Text(
+                          '$calories kkal',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFEA580C),
+                          ),
                         ),
                       ),
                     ],
@@ -118,10 +142,6 @@ class HomeRecipeListItem extends StatelessWidget {
   }
 
   Widget _buildPlaceholder() {
-    return Container(
-      color: AppColors.border.withValues(alpha: 0.5),
-      child: const Icon(Icons.restaurant, color: AppColors.textMuted),
-    );
+    return const RecipeImagePlaceholder(compact: true);
   }
 }
-

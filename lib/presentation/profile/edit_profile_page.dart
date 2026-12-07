@@ -1,11 +1,16 @@
-import 'dart:math';
+import '../../core/utils/nutrition.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
+import '../../core/widgets/app_refresh.dart';
+import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import 'widgets/profile_header.dart';
 
@@ -67,20 +72,31 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   int _activityIndex = 1;
   bool _saving = false;
 
+  void _populateFromProfile(UserProfile? p) {
+    if (p == null) return;
+    _nameController.text = p.fullName ?? '';
+    if (p.gender != null) _gender = p.gender!;
+    if (p.age != null) _age = p.age!;
+    if (p.heightCm != null) _height = p.heightCm!.round();
+    if (p.weightKg != null) _weight = p.weightKg!.round();
+    if (p.activityLevel != null) {
+      _activityIndex = p.activityLevel!.clamp(0, _activities.length - 1);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    // Isi formulir dengan profil yang sudah tersimpan (kalau ada).
-    final p = ref.read(profileProvider).value;
-    if (p != null) {
-      _nameController.text = p.fullName ?? '';
-      if (p.gender != null) _gender = p.gender!;
-      if (p.age != null) _age = p.age!;
-      if (p.heightCm != null) _height = p.heightCm!.round();
-      if (p.weightKg != null) _weight = p.weightKg!.round();
-      if (p.activityLevel != null) {
-        _activityIndex = p.activityLevel!.clamp(0, _activities.length - 1);
-      }
+    _populateFromProfile(ref.read(profileProvider).value);
+  }
+
+  Future<void> _handleRefresh() async {
+    ref.invalidate(profileProvider);
+    final p = await ref.read(profileProvider.future);
+    if (mounted) {
+      setState(() {
+        _populateFromProfile(p);
+      });
     }
   }
 
@@ -117,57 +133,38 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     return AppColors.bmiObese;
   }
 
-  // ── Target kalori harian: TDEE disesuaikan dengan kategori BMI ──
-  // Kurang: +300 (naik berat), Ideal: TDEE, Berlebih: −300, Obesitas: −500.
-  // Tidak pernah di bawah BMR.
-  int get _targetKkal {
-    final double adjusted;
-    if (_bmi < 18.5) {
-      adjusted = _tdee + 300;
-    } else if (_bmi < 25.0) {
-      adjusted = _tdee;
-    } else if (_bmi < 30.0) {
-      adjusted = _tdee - 300;
-    } else {
-      adjusted = _tdee - 500;
-    }
-    return max(adjusted, _bmr).round();
-  }
-
-  String get _targetNote {
-    if (_bmi < 18.5) return 'Surplus 300 kkal untuk menambah berat badan';
-    if (_bmi < 25.0) return 'Sama dengan kebutuhan harian (menjaga berat badan)';
-    if (_bmi < 30.0) return 'Defisit 300 kkal untuk menurunkan berat badan';
-    return 'Defisit 500 kkal untuk menurunkan berat badan';
-  }
-
   Future<void> _save() async {
     final uid = ref.read(currentUserIdProvider);
     if (uid == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
-      await ref.read(profileRepositoryProvider).saveProfile(
+      await ref
+          .read(profileRepositoryProvider)
+          .saveProfile(
             userId: uid,
             fullName: _nameController.text.trim(),
             gender: _gender,
             age: _age,
             weightKg: _weight.toDouble(),
             heightCm: _height.toDouble(),
-            targetKkal: _targetKkal,
             activityLevel: _activityIndex,
           );
       ref.invalidate(profileProvider);
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-            'Profil tersimpan. Target kalori harian: ${_formatNumber(_targetKkal)} kkal'),
-      ));
+      if (mounted) {
+        AppNotification.showSuccess(
+          context,
+          'Profil berhasil disimpan',
+        );
+      }
       navigator.pop();
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Gagal menyimpan profil. Periksa koneksi lalu coba lagi.'),
-      ));
+      if (mounted) {
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan profil',
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -201,26 +198,48 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.profileBackground,
+      backgroundColor: const Color(0xFFFAFCFA),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: AppColors.profileBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textDark),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 0,
-            bottom: 36,
+        leadingWidth: 56,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(
+            child: AppBackButton(size: 40, iconSize: 24),
           ),
+        ),
+        centerTitle: false,
+        titleSpacing: 12,
+        title: const Text(
+          'Edit Profil',
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        actions: [
+          AppWebRefreshButton(onRefresh: _handleRefresh),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: AppPageBackground(
+        child: SafeArea(
+        bottom: false,
+        child: AppRefresh(
+          onRefresh: _handleRefresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 8,
+              bottom: 36,
+            ),
           children: [
             // 1. Header Logo & Judul
             const ProfileHeader(),
@@ -280,6 +299,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ],
         ),
       ),
+    ),
+    ),
     );
   }
 
@@ -332,8 +353,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               fillColor: AppColors.inputNeutral,
               filled: true,
               hintText: 'Masukkan nama lengkap',
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
@@ -344,8 +367,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: AppColors.profilePrimary, width: 1.5),
+                borderSide: const BorderSide(
+                  color: AppColors.profilePrimary,
+                  width: 1.5,
+                ),
               ),
             ),
           ),
@@ -730,57 +755,42 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           ),
           const SizedBox(height: 10),
 
-          // Kotak Target Kalori Harian (menentukan label Diet / Non-Diet resep)
+          // Kotak Pola Diet Personal (Pedoman WHO & Alokasi Per Makan)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
+              color: const Color(0xFFF0FDF4),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFBBF7D0)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.flag_rounded, color: Color(0xFF059669), size: 22),
+                const Icon(
+                  Icons.restaurant_menu_outlined,
+                  color: Color(0xFF059669),
+                  size: 22,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Target Kalori Harian',
-                        style: AppTextStyles.caption.copyWith(
+                      const Text(
+                        'Pola Diet Personal',
+                        style: TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSlate,
+                          color: Color(0xFF065F46),
                         ),
                       ),
                       Text(
-                        _targetNote,
-                        style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSlate,
+                        '${dietCategoryFromBmi(_bmi)} • Jatah per makan: ~${(_tdee * getDietMealRatio(dietCategoryFromBmi(_bmi))).round()} kkal (${(getDietMealRatio(dietCategoryFromBmi(_bmi)) * 100).toInt()}% TDEE)',
+                        style: const TextStyle(
+                          fontFamily: AppTextStyles.fontFamily,
                           fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                RichText(
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '~${_formatNumber(_targetKkal)}',
-                        style: AppTextStyles.h2.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' kkal',
-                        style: AppTextStyles.caption.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSlate,
+                          color: Color(0xFF047857),
                         ),
                       ),
                     ],
@@ -795,7 +805,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   }
 
   Widget _bmiLabel(String text, Color color) {
-    final isActive = _bmiCategory == text ||
+    final isActive =
+        _bmiCategory == text ||
         (text == 'Ideal' && _bmiCategory == 'Ideal / Normal');
     return Text(
       text,
@@ -1133,10 +1144,7 @@ class _BmiStatusBadge extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Text(
@@ -1147,10 +1155,10 @@ class _BmiStatusBadge extends StatelessWidget {
               color: color == AppColors.bmiUnderweight
                   ? const Color(0xFF3B5BDB)
                   : color == AppColors.bmiNormal
-                      ? AppColors.profilePrimary
-                      : color == AppColors.bmiOverweight
-                          ? const Color(0xFF059669)
-                          : const Color(0xFFDC2626),
+                  ? AppColors.profilePrimary
+                  : color == AppColors.bmiOverweight
+                  ? const Color(0xFF059669)
+                  : const Color(0xFFDC2626),
             ),
           ),
         ],

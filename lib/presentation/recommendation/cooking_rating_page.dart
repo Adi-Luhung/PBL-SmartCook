@@ -2,13 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/cook_doc_service.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/app_notification.dart';
+import '../../core/widgets/app_page_background.dart';
+import '../../core/widgets/profile_avatar.dart';
+import '../common/actions.dart';
+import '../profile/profile_page.dart';
 
-class RatingHasilMasakanPage extends StatefulWidget {
-  const RatingHasilMasakanPage({
+class CookingRatingPage extends StatefulWidget {
+  const CookingRatingPage({
     super.key,
     required this.title,
     this.isDiet = false,
@@ -18,6 +24,10 @@ class RatingHasilMasakanPage extends StatefulWidget {
     this.imageUrl,
     this.onBottomNavTap,
     this.recipeId,
+    this.docId,
+    this.initialRating,
+    this.initialNotes,
+    this.initialTags,
   });
 
   final String title;
@@ -28,19 +38,22 @@ class RatingHasilMasakanPage extends StatefulWidget {
   final String? imageUrl;
   final ValueChanged<int>? onBottomNavTap;
 
-  /// Resep database yang dimasak (untuk dicatat di jurnal dapur); null = tidak terkait resep.
   final int? recipeId;
+  final String? docId;
+  final double? initialRating;
+  final String? initialNotes;
+  final List<String>? initialTags;
 
   @override
-  State<RatingHasilMasakanPage> createState() => _RatingHasilMasakanPageState();
+  State<CookingRatingPage> createState() => _CookingRatingPageState();
 }
 
-class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
+class _CookingRatingPageState extends State<CookingRatingPage> {
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _notesController = TextEditingController();
 
   File? _selectedImageFile;
-  double _rating = 5.0;
+  double _rating = 0.0;
 
   final List<String> _availableTags = [
     'Rasa Pas',
@@ -54,6 +67,15 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   void initState() {
     super.initState();
     _selectedTags.clear();
+    if (widget.initialRating != null) {
+      _rating = widget.initialRating!;
+    }
+    if (widget.initialNotes != null) {
+      _notesController.text = widget.initialNotes!;
+    }
+    if (widget.initialTags != null) {
+      _selectedTags.addAll(widget.initialTags!);
+    }
     _notesController.addListener(_onNotesChanged);
   }
 
@@ -91,7 +113,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
       'September',
       'Oktober',
       'November',
-      'Desember'
+      'Desember',
     ];
     final dayName = days[now.weekday - 1];
     final monthName = months[now.month - 1];
@@ -99,6 +121,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   }
 
   String get _ratingDescription {
+    if (_rating <= 0) return 'Ketuk bintang untuk memberi penilaian';
     if (_rating >= 4.5) return 'Sangat Lezat & Sesuai Ekspektasi';
     if (_rating >= 3.5) return 'Lezat & Memuaskan';
     if (_rating >= 2.5) return 'Cukup Baik & Bisa Dinikmati';
@@ -146,8 +169,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.camera_alt_outlined,
-                      color: Color(0xFF084E38)),
+                  leading: const Icon(
+                    Icons.camera_alt_outlined,
+                    color: Color(0xFF084E38),
+                  ),
                   title: const Text(
                     'Ambil Foto dari Kamera',
                     style: TextStyle(
@@ -162,8 +187,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.photo_library_outlined,
-                      color: Color(0xFF084E38)),
+                  leading: const Icon(
+                    Icons.photo_library_outlined,
+                    color: Color(0xFF084E38),
+                  ),
                   title: const Text(
                     'Pilih dari Galeri',
                     style: TextStyle(
@@ -334,8 +361,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
               fontSize: 13,
               color: Color(0xFF94A3B8),
             ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
@@ -395,6 +424,13 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
 
   Future<void> _onFinish() async {
     if (_isSaving) return;
+    if (_rating <= 0) {
+      AppNotification.showError(
+        context,
+        'Pilih rating bintang terlebih dahulu',
+      );
+      return;
+    }
     setState(() => _isSaving = true);
 
     final now = DateTime.now();
@@ -410,14 +446,74 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
       'Sep',
       'Okt',
       'Nov',
-      'Des'
+      'Des',
     ];
     final shortDate = '${now.day} ${months[now.month - 1]}';
 
-    final messenger = ScaffoldMessenger.of(context);
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      _showLoginPrompt();
+      return;
+    }
+
+    try {
+      final metaName = (user.userMetadata?['full_name'] as String?)?.trim() ??
+          (user.userMetadata?['username'] as String?)?.trim() ??
+          (user.email != null && user.email!.contains('@')
+              ? user.email!.split('@').first
+              : null);
+      if (metaName != null && metaName.isNotEmpty) {
+        await Supabase.instance.client.from('profiles').upsert({
+          'user_id': user.id,
+          'full_name': metaName,
+        }, onConflict: 'user_id');
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
     final navigator = Navigator.of(context);
 
     try {
+      String? targetDocId = widget.docId;
+      if (targetDocId == null && widget.recipeId != null) {
+        final existing = await Supabase.instance.client
+            .from('cook_docs')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('recipe_id', widget.recipeId!)
+            .gt('rating', 0)
+            .limit(1)
+            .maybeSingle();
+        if (existing != null) {
+          targetDocId = existing['id']?.toString();
+        }
+      }
+
+      if (targetDocId != null) {
+        await Supabase.instance.client
+            .from('cook_docs')
+            .update({
+              'rating': _rating,
+              'note': _notesController.text.trim().isEmpty
+                  ? null
+                  : _notesController.text.trim(),
+              'tags': _selectedTags.toList(),
+            })
+            .eq('id', targetDocId)
+            .eq('user_id', user.id);
+
+        CookDocService.instance.loadFromServer();
+
+        if (mounted) {
+          AppNotification.showSuccess(
+            context,
+            'Ulasan diperbarui',
+          );
+        }
+        navigator.pop(true);
+        return;
+      }
+
       final saved = await CookDocService.instance.addCookDoc(
         CookDocItem(
           name: widget.title,
@@ -430,92 +526,35 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
         ),
       );
 
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(saved
-              ? 'Dokumentasi masak berhasil disimpan ke jurnal dapur!'
-              : 'Tersimpan di perangkat, tetapi gagal diunggah. Periksa koneksi internetmu.'),
-          backgroundColor:
-              saved ? const Color(0xFF084E38) : const Color(0xFFD97706),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (mounted) {
+        if (saved) {
+          AppNotification.showSuccess(
+            context,
+            'Tersimpan di Dokumentasi Masak',
+          );
+        } else {
+          AppNotification.showInfo(
+            context,
+            'Tersimpan di perangkat',
+          );
+        }
+      }
       navigator.pop(true);
     } catch (_) {
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Gagal menyimpan dokumentasi masak. Coba lagi.'),
-            backgroundColor: Color(0xFFDC2626),
-            duration: Duration(seconds: 2),
-          ),
+        AppNotification.showError(
+          context,
+          'Gagal menyimpan dokumentasi',
         );
         setState(() => _isSaving = false);
       }
     }
   }
 
-  Widget _buildTopBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: Color(0xFFA7F3D0),
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.check_circle_outline_rounded,
-                color: Color(0xFF065F46),
-                size: 24,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Selesai Memasak!',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Abadikan kreasi lezatmu ke dalam jurnal dapur.',
-                  style: TextStyle(
-                    fontFamily: AppTextStyles.fontFamily,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+  void _showLoginPrompt() {
+    showLoginRequiredDialog(
+      context,
+      message: 'Masuk untuk memberi ulasan resep.',
     );
   }
 
@@ -543,7 +582,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(20),
@@ -627,12 +669,12 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
           ? _showImageSourceDialog
           : _showPhotoOptionsBottomSheet,
       child: Container(
-        height: 210,
+        height: 140,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: const Color(0xFFE2EBF8),
+          color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
         ),
         child: Stack(
           alignment: Alignment.center,
@@ -648,30 +690,38 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                 ),
               ),
             if (_selectedImageFile == null)
-              const Column(
+              Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.add_a_photo_outlined,
-                    size: 38,
-                    color: Color(0xFF084E38),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE8F5EF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.add_a_photo_outlined,
+                      size: 22,
+                      color: Color(0xFF084E38),
+                    ),
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Foto Hasil Masakan',
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Foto Hasil Masakan (Opsional)',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                     ),
                   ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Ketuk untuk mengambil atau memilih foto',
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Ketuk untuk tambah foto',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       color: Color(0xFF64748B),
                     ),
@@ -738,11 +788,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             children: [
               const Row(
                 children: [
-                  Icon(
-                    Icons.stars_rounded,
-                    size: 20,
-                    color: Color(0xFFC2410C),
-                  ),
+                  Icon(Icons.stars_rounded, size: 20, color: Color(0xFFF59E0B)),
                   SizedBox(width: 8),
                   Text(
                     'Rating Hasil Masakan',
@@ -756,18 +802,27 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0F2FE),
+                  color: _rating > 0
+                      ? const Color(0xFFFEF3C7)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${_rating.toStringAsFixed(1)} / 5.0',
-                  style: const TextStyle(
+                  _rating > 0
+                      ? '${_rating.toStringAsFixed(1)} / 5.0'
+                      : '0.0 / 5.0',
+                  style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF0284C7),
+                    color: _rating > 0
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ),
@@ -788,8 +843,12 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: const Color(0xFFFFFBEB),
               borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFFEF3C7),
+                width: 1.2,
+              ),
             ),
             child: Column(
               children: [
@@ -797,7 +856,8 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(5, (index) {
                     final starValue = index + 1;
-                    final isFilled = starValue <= _rating.round();
+                    final isFilled =
+                        _rating > 0 && starValue <= _rating.round();
 
                     return GestureDetector(
                       onTap: () {
@@ -806,13 +866,13 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                         });
                       },
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                         child: Icon(
-                          isFilled
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          size: 32,
-                          color: const Color(0xFF9A3412),
+                          Icons.star_rounded,
+                          size: 36,
+                          color: isFilled
+                              ? const Color(0xFFFFB800)
+                              : const Color(0xFFCBD5E1),
                         ),
                       ),
                     );
@@ -821,11 +881,13 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                 const SizedBox(height: 6),
                 Text(
                   _ratingDescription,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: AppTextStyles.fontFamily,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF334155),
+                    color: _rating > 0
+                        ? const Color(0xFF92400E)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -850,8 +912,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? const Color(0xFFD1FAE5)
@@ -896,8 +960,10 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
               GestureDetector(
                 onTap: _showAddTagDialog,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(20),
@@ -909,11 +975,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.add,
-                        size: 13,
-                        color: Color(0xFF64748B),
-                      ),
+                      Icon(Icons.add, size: 13, color: Color(0xFF64748B)),
                       SizedBox(width: 4),
                       Text(
                         'Tambah Tag',
@@ -941,7 +1003,7 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -961,15 +1023,15 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   Icon(
                     Icons.edit_note_rounded,
                     size: 22,
-                    color: Color(0xFF059669),
+                    color: Color(0xFF084E38),
                   ),
                   SizedBox(width: 8),
                   Text(
-                    'Catatan Dapur Pribadi',
+                    'Catatan',
                     style: TextStyle(
                       fontFamily: AppTextStyles.fontFamily,
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFF0F172A),
                     ),
                   ),
@@ -986,41 +1048,39 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _notesController,
+            maxLines: 4,
+            maxLength: 200,
+            buildCounter: (
+              context, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) => null,
+            style: const TextStyle(
+              fontFamily: AppTextStyles.fontFamily,
+              fontSize: 13.5,
+              color: Color(0xFF0F172A),
+              height: 1.5,
             ),
-            child: TextField(
-              controller: _notesController,
-              maxLines: 4,
-              maxLength: 200,
-              buildCounter: (context,
-                      {required currentLength,
-                      required isFocused,
-                      maxLength}) =>
-                  null,
-              style: const TextStyle(
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Tuliskan catatan atau ulasan pengalaman memasakmu...',
+              hintStyle: TextStyle(
                 fontFamily: AppTextStyles.fontFamily,
                 fontSize: 13,
-                color: Color(0xFF0F172A),
-                height: 1.45,
+                color: Color(0xFF94A3B8),
+                height: 1.5,
               ),
-              decoration: const InputDecoration.collapsed(
-                hintText:
-                    'Brokoli ditambah sedikit wijen sangrai, dressing jeruk nipis pas dan segar...',
-                hintStyle: TextStyle(
-                  fontFamily: AppTextStyles.fontFamily,
-                  fontSize: 13,
-                  color: Color(0xFF94A3B8),
-                  height: 1.45,
-                ),
-              ),
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.fromLTRB(4, 6, 4, 8),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
+          const Divider(color: Color(0xFFF1F5F9), height: 1),
+          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
             child: Text(
@@ -1060,9 +1120,9 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
                   color: Colors.white,
                 ),
               )
-            : const Text(
-                'Selesai',
-                style: TextStyle(
+            : Text(
+                widget.docId != null ? 'Simpan Perubahan' : 'Kirim Ulasan',
+                style: const TextStyle(
                   fontFamily: AppTextStyles.fontFamily,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -1076,64 +1136,70 @@ class _RatingHasilMasakanPageState extends State<RatingHasilMasakanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFAFCFA),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            size: 22,
-            color: Color(0xFF0F172A),
+        leadingWidth: 54,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(
+            child: AppBackButton(size: 38, iconSize: 24),
           ),
-          onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Detail Resep',
-          style: TextStyle(
+        title: Text(
+          widget.docId != null ? 'Edit Penilaian' : 'Tambah Ulasan',
+          style: const TextStyle(
             fontFamily: AppTextStyles.fontFamily,
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Color(0xFF0F172A),
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            thickness: 1.2,
-            color: Color(0xFFF1F5F9),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: const Tooltip(
+                  message: 'Profil',
+                  child: ProfileAvatar(radius: 18, iconSize: 20),
+                ),
+              ),
+            ),
           ),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(0.7),
+          child: Divider(height: 0.7, thickness: 0.7, color: Color(0x0D0F172A)),
         ),
       ),
-      body: SafeArea(
+      body: AppPageBackground(
+        child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            _buildTopBanner(),
-            const SizedBox(height: 16),
             _buildRecipeInfoCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildPhotoSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildRatingSection(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildNotesSection(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             _buildFinishButton(),
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 2,
-        onTap: (index) {
-          if (widget.onBottomNavTap != null) {
-            widget.onBottomNavTap!(index);
-          } else {
-            Navigator.pop(context);
-          }
-        },
       ),
     );
   }

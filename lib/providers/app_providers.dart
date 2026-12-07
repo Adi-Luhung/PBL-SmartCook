@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/services/ml_service.dart';
 import '../core/utils/nutrition.dart';
 import '../data/models.dart';
 import '../data/profile_repository.dart';
@@ -8,19 +9,23 @@ import '../data/recipe_repository.dart';
 
 // ── Infrastruktur ──────────────────────────────────────────────────────────
 
-final supabaseProvider =
-    Provider<SupabaseClient>((ref) => Supabase.instance.client);
+final supabaseProvider = Provider<SupabaseClient>(
+  (ref) => Supabase.instance.client,
+);
 
 final recipeRepositoryProvider = Provider<RecipeRepository>(
-    (ref) => RecipeRepository(ref.watch(supabaseProvider)));
+  (ref) => RecipeRepository(ref.watch(supabaseProvider)),
+);
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
-    (ref) => ProfileRepository(ref.watch(supabaseProvider)));
+  (ref) => ProfileRepository(ref.watch(supabaseProvider)),
+);
 
 // ── Auth ───────────────────────────────────────────────────────────────────
 
 final authStateProvider = StreamProvider<AuthState>(
-    (ref) => ref.watch(supabaseProvider).auth.onAuthStateChange);
+  (ref) => ref.watch(supabaseProvider).auth.onAuthStateChange,
+);
 
 /// ID pengguna yang sedang login (null kalau belum login). Provider lain
 /// memantau ini, jadi datanya otomatis dimuat ulang saat ganti akun.
@@ -57,8 +62,9 @@ class SearchQueryNotifier extends Notifier<SearchQuery> {
   void clear() => state = const SearchQuery();
 }
 
-final searchQueryProvider =
-    NotifierProvider<SearchQueryNotifier, SearchQuery>(SearchQueryNotifier.new);
+final searchQueryProvider = NotifierProvider<SearchQueryNotifier, SearchQuery>(
+  SearchQueryNotifier.new,
+);
 
 final recommendationsProvider = FutureProvider<List<RecipeMatch>>((ref) async {
   final query = ref.watch(searchQueryProvider);
@@ -67,19 +73,29 @@ final recommendationsProvider = FutureProvider<List<RecipeMatch>>((ref) async {
 });
 
 final ingredientCatalogProvider = FutureProvider<List<CatalogIngredient>>(
-    (ref) => ref.watch(recipeRepositoryProvider).catalog());
+  (ref) => ref.watch(recipeRepositoryProvider).catalog(),
+);
 
 final featuredRecipesProvider = FutureProvider<List<RecipeSummary>>(
-    (ref) => ref.watch(recipeRepositoryProvider).featured(limit: 5));
+  (ref) => ref.watch(recipeRepositoryProvider).featured(limit: 5),
+);
 
 final recipeDetailProvider = FutureProvider.family<RecipeDetail, int>(
-    (ref, id) => ref.watch(recipeRepositoryProvider).detail(id));
+  (ref, id) => ref.watch(recipeRepositoryProvider).detail(id),
+);
 
 // ── Profil & dokumentasi masak ─────────────────────────────────────────────
 
-/// Anggaran kalori per kali makan (target harian / 3), dasar label Diet/Non-Diet.
-final mealBudgetProvider = Provider<int>(
-    (ref) => mealBudgetFor(ref.watch(profileProvider).value?.targetKkal));
+/// Anggaran kalori per kali makan berbasis TDEE x rasio kategori diet.
+final mealBudgetProvider = Provider<int>((ref) {
+  final profile = ref.watch(profileProvider).value;
+  return profile?.mealCalorieBudget ?? kDefaultMealBudget;
+});
+
+/// Kategori Diet personal pengguna berdasarkan pedoman WHO.
+final userDietCategoryProvider = Provider<String?>((ref) {
+  return ref.watch(profileProvider).value?.dietCategory;
+});
 
 final profileProvider = FutureProvider<UserProfile?>((ref) async {
   final uid = ref.watch(currentUserIdProvider);
@@ -89,5 +105,14 @@ final profileProvider = FutureProvider<UserProfile?>((ref) async {
 });
 
 final recipeReviewsProvider = FutureProvider.family<List<RecipeReview>, int>(
-    (ref, recipeId) =>
-        ref.watch(recipeRepositoryProvider).fetchReviews(recipeId));
+  (ref, recipeId) => ref.watch(recipeRepositoryProvider).fetchReviews(recipeId),
+);
+
+// ── Machine Learning Microservice ──────────────────────────────────────────
+
+final mlServiceProvider = Provider<MlService>((ref) => MlService());
+
+/// Status koneksi ke server Machine Learning
+final mlApiAvailableProvider = FutureProvider<bool>(
+  (ref) => ref.watch(mlServiceProvider).isAvailable(),
+);

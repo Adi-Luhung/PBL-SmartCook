@@ -11,34 +11,6 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Header Logo (Rata kanan)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            RichText(
-              text: TextSpan(
-                style: AppTextStyles.h2.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                ),
-                children: const [
-                  TextSpan(
-                    text: 'Smart',
-                    style: TextStyle(color: AppColors.textDark),
-                  ),
-                  TextSpan(
-                    text: 'Cook',
-                    style: TextStyle(color: AppColors.profilePrimary),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
-        // 2. Judul & Subjudul
         Text(
           'Lengkapi Profil Kamu',
           style: AppTextStyles.h1.copyWith(

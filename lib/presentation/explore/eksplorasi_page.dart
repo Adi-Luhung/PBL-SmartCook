@@ -8,14 +8,16 @@ import '../../core/services/bookmark_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/nutrition.dart';
 import '../../core/utils/text_utils.dart';
-import '../../core/widgets/profile_avatar.dart';
+import '../../core/widgets/app_page_background.dart';
+import '../../core/widgets/app_refresh.dart';
+import '../../core/widgets/app_brand_top_bar.dart';
+import '../../core/widgets/recipe_image_placeholder.dart';
 import '../../data/models.dart';
 import '../../providers/app_providers.dart';
 import '../common/actions.dart';
 import '../profile/profile_page.dart';
 import '../recipe/recipe_detail_loader.dart';
 
-/// Satu resep dari database untuk ditampilkan di Eksplorasi.
 class _ExploreRecipeItem {
   const _ExploreRecipeItem({
     required this.summary,
@@ -24,24 +26,20 @@ class _ExploreRecipeItem {
   });
 
   factory _ExploreRecipeItem.fromSummary(RecipeSummary s) => _ExploreRecipeItem(
-        summary: s,
-        subtitle: s.category == null
-            ? '${s.totalIngredients} bahan'
-            : '${titleCase(s.category!)} • ${s.totalIngredients} bahan',
-        calories: caloriesPerPortion(s.kalori, s.beratG),
-      );
+    summary: s,
+    subtitle: s.category == null
+        ? '${s.totalIngredients} bahan'
+        : '${titleCase(s.category!)} • ${s.totalIngredients} bahan',
+    calories: caloriesPerPortion(s.kalori, s.beratG),
+  );
 
   final RecipeSummary summary;
   final String subtitle;
-
-  /// Perkiraan kalori per porsi (lihat core/utils/nutrition.dart).
   final int calories;
 
   String get title => summary.title;
   String get time => '${summary.totalSteps} Langkah';
-
-  // Resep database belum punya foto, rating, atau ulasan.
-  String? get imageUrl => null;
+  String? get imageUrl => summary.imageUrl;
   String? get imageAsset => null;
   bool get hasDiet => calories > 0;
   bool get hasRating => false;
@@ -53,11 +51,13 @@ class EksplorasiPage extends ConsumerStatefulWidget {
   const EksplorasiPage({
     super.key,
     this.onProfileTap,
+    this.onHomeTap,
     this.searchKeyword = '',
     this.searchRequestId = 0,
   });
 
   final VoidCallback? onProfileTap;
+  final VoidCallback? onHomeTap;
   final String searchKeyword;
   final int searchRequestId;
 
@@ -66,19 +66,19 @@ class EksplorasiPage extends ConsumerStatefulWidget {
 }
 
 class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
-  /// Sesuai kolom `category` di tabel recipes.
   static const _dietDiet = 'Diet Sehat';
   static const _dietNon = 'Non-Diet';
   static const _categories = [
-    'Semua', _dietDiet, _dietNon,
-    'Ayam', 'Ikan', 'Sapi', 'Kambing', 'Telur', 'Tahu', 'Tempe', 'Udang',
+    'Semua',
+    _dietDiet,
+    _dietNon,
   ];
 
   final _random = Random();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   String _selectedCategory = 'Semua';
-  String? _dietFilter; // _dietDiet | _dietNon | null
+  String? _dietFilter;
   int _mealBudget = kDefaultMealBudget;
   String _searchQuery = '';
 
@@ -95,9 +95,8 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     if (widget.onProfileTap != null) {
       widget.onProfileTap!();
     } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const ProfilePage()),
-      );
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const ProfilePage()));
     }
   }
 
@@ -144,14 +143,18 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   String? get _categoryFilter =>
       _selectedCategory == 'Semua' ? null : _selectedCategory.toLowerCase();
 
-  /// Diet Sehat: kalori per porsi <= anggaran per makan; Non-Diet: di atasnya.
-  double? get _maxKkal => _dietFilter == _dietDiet ? _mealBudget.toDouble() : null;
-  double? get _minKkal => _dietFilter == _dietNon ? _mealBudget.toDouble() : null;
+  double? get _maxKkal =>
+      _dietFilter == _dietDiet ? _mealBudget.toDouble() : null;
+  double? get _minKkal =>
+      _dietFilter == _dietNon ? _mealBudget.toDouble() : null;
 
-  bool _isDiet(_ExploreRecipeItem r) => r.calories > 0 && r.calories <= _mealBudget;
+  bool _isDiet(_ExploreRecipeItem r) =>
+      r.calories > 0 && r.calories <= _mealBudget;
 
   bool _isChipSelected(String title) {
-    if (title == 'Semua') return _selectedCategory == 'Semua' && _dietFilter == null;
+    if (title == 'Semua') {
+      return _selectedCategory == 'Semua' && _dietFilter == null;
+    }
     if (title == _dietDiet || title == _dietNon) return _dietFilter == title;
     return _selectedCategory == title;
   }
@@ -171,8 +174,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _loadBrowse();
   }
 
-  /// Muat daftar resep untuk bagian "Paling Populer" dan "Rekomendasi".
-  /// Posisi awal diacak supaya isinya bervariasi tiap kali dibuka.
   Future<void> _loadBrowse({bool initial = false}) async {
     final seq = ++_browseSeq;
     if (!initial) {
@@ -183,19 +184,60 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
     try {
       final repo = ref.read(recipeRepositoryProvider);
-      final maxOffset = (_categoryFilter == null && _dietFilter == null) ? 5000 : 150;
-      var rows = await repo.exploreRecipes(
-        category: _categoryFilter,
-        maxKkal: _maxKkal,
-        minKkal: _minKkal,
-        offset: _random.nextInt(maxOffset),
-      );
-      if (rows.isEmpty) {
+      List<RecipeSummary> rows;
+      if (_categoryFilter == null && _dietFilter == null) {
+        final results = await Future.wait([
+          repo.exploreRecipes(
+            maxKkal: _mealBudget.toDouble(),
+            limit: 10,
+            offset: _random.nextInt(3000),
+          ),
+          repo.exploreRecipes(
+            minKkal: (_mealBudget + 1).toDouble(),
+            limit: 10,
+            offset: _random.nextInt(150),
+          ),
+        ]);
+        var dietRows = results[0];
+        var nonDietRows = results[1];
+        if (dietRows.isEmpty) {
+          dietRows = await repo.exploreRecipes(
+            maxKkal: _mealBudget.toDouble(),
+            limit: 10,
+          );
+        }
+        if (nonDietRows.isEmpty) {
+          nonDietRows = await repo.exploreRecipes(
+            minKkal: (_mealBudget + 1).toDouble(),
+            limit: 10,
+          );
+        }
+        rows = <RecipeSummary>[];
+        final seen = <int>{};
+        final maxLen = max(dietRows.length, nonDietRows.length);
+        for (var i = 0; i < maxLen; i++) {
+          if (i < dietRows.length && seen.add(dietRows[i].id)) {
+            rows.add(dietRows[i]);
+          }
+          if (i < nonDietRows.length && seen.add(nonDietRows[i].id)) {
+            rows.add(nonDietRows[i]);
+          }
+        }
+      } else {
+        final maxOffset = _categoryFilter == null ? 3000 : 150;
         rows = await repo.exploreRecipes(
           category: _categoryFilter,
           maxKkal: _maxKkal,
           minKkal: _minKkal,
+          offset: _random.nextInt(maxOffset),
         );
+        if (rows.isEmpty) {
+          rows = await repo.exploreRecipes(
+            category: _categoryFilter,
+            maxKkal: _maxKkal,
+            minKkal: _minKkal,
+          );
+        }
       }
       if (!mounted || seq != _browseSeq) return;
       setState(() {
@@ -212,8 +254,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
   }
 
-  /// Jadwalkan pencarian (ditunda 350 md agar tidak memanggil server tiap ketikan).
-  /// Panggil di dalam setState.
   void _scheduleSearch() {
     _debounce?.cancel();
     if (_searchQuery.trim().isEmpty) {
@@ -232,8 +272,12 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     try {
       final rows = await ref
           .read(recipeRepositoryProvider)
-          .searchRecipes(query,
-              category: _categoryFilter, maxKkal: _maxKkal, minKkal: _minKkal);
+          .searchRecipes(
+            query,
+            category: _categoryFilter,
+            maxKkal: _maxKkal,
+            minKkal: _minKkal,
+          );
       if (!mounted || seq != _searchSeq) return;
       setState(() {
         _searchItems = rows.map(_ExploreRecipeItem.fromSummary).toList();
@@ -246,6 +290,19 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
         _loadingSearch = false;
       });
     }
+  }
+
+  Future<void> _handleRefresh() async {
+    ref.invalidate(mealBudgetProvider);
+    final futures = <Future<dynamic>>[
+      BookmarkService.instance.loadFromServer(),
+    ];
+    if (_searchQuery.trim().isNotEmpty) {
+      futures.add(_runSearch());
+    } else {
+      futures.add(_loadBrowse());
+    }
+    await Future.wait(futures);
   }
 
   void _toggleBookmark(_ExploreRecipeItem recipe) {
@@ -271,7 +328,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Anggaran kalori per makan berasal dari target kalori profil (BMI/TDEE).
     _mealBudget = ref.watch(mealBudgetProvider);
     ref.listen<int>(mealBudgetProvider, (previous, next) {
       if (previous != next && _dietFilter != null) {
@@ -291,59 +347,25 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
         final searchResults = _searchResults;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
-          body: SafeArea(
+          backgroundColor: const Color(0xFFFAFCFA),
+          body: AppPageBackground(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: () => FocusScope.of(context).unfocus(),
               child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(
-                        bottom:
-                            BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        RichText(
-                          text: const TextSpan(
-                            style: TextStyle(
-                              fontFamily: AppTextStyles.fontFamily,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: 'Smart',
-                                style: TextStyle(color: Color(0xFF0F172A)),
-                              ),
-                              TextSpan(
-                                text: 'Cook',
-                                style: TextStyle(color: Color(0xFF084E38)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        InkWell(
-                          onTap: _openProfile,
-                          borderRadius: BorderRadius.circular(20),
-                          child: const Tooltip(
-                            message: 'Profil',
-                            child: ProfileAvatar(radius: 18, iconSize: 20),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
+              children: [
+                AppBrandTopBar(
+                  onRefresh: _handleRefresh,
+                  onProfileTap: _openProfile,
+                  onLogoTap: widget.onHomeTap ??
+                      () => Navigator.of(context)
+                          .popUntil((route) => route.isFirst),
+                ),
+                Expanded(
+                  child: AppRefresh(
+                    onRefresh: _handleRefresh,
                     child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -359,7 +381,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Inspirasi hidangan lezat & bernutrisi untuk Anda',
+                          'Inspirasi hidangan lezat dan bernutrisi untuk Anda',
                           style: TextStyle(
                             fontFamily: AppTextStyles.fontFamily,
                             fontSize: 13,
@@ -397,7 +419,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                             ),
                             decoration: InputDecoration(
                               hintText:
-                                  'Ketik nama masakan... (misal: sop, ayam)',
+                                  'Ketik nama masakan, misalnya sop',
                               hintStyle: const TextStyle(
                                 fontFamily: AppTextStyles.fontFamily,
                                 fontSize: 13.5,
@@ -449,37 +471,46 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    'Hasil Pencarian',
-                                    style: TextStyle(
-                                      fontFamily: AppTextStyles.fontFamily,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE8F5E9),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '${searchResults.length} Masakan',
-                                      style: const TextStyle(
-                                        fontFamily: AppTextStyles.fontFamily,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF084E38),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const Flexible(
+                                      child: Text(
+                                        'Hasil Pencarian',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: AppTextStyles.fontFamily,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF0F172A),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE8F5E9),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        '${searchResults.length} Masakan',
+                                        style: const TextStyle(
+                                          fontFamily: AppTextStyles.fontFamily,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF084E38),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               GestureDetector(
                                 onTap: () {
                                   _searchController.clear();
@@ -519,12 +550,15 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                           else if (searchResults.isEmpty)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  vertical: 36, horizontal: 20),
+                                vertical: 36,
+                                horizontal: 20,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(16),
-                                border:
-                                    Border.all(color: const Color(0xFFF1F5F9)),
+                                border: Border.all(
+                                  color: const Color(0xFFF1F5F9),
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: Column(
@@ -572,8 +606,11 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                                         _searchQuery = '';
                                       });
                                     },
-                                    icon: const Icon(Icons.refresh_rounded,
-                                        size: 16, color: Color(0xFF084E38)),
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 16,
+                                      color: Color(0xFF084E38),
+                                    ),
                                     label: const Text(
                                       'Tampilkan Semua Resep',
                                       style: TextStyle(
@@ -602,7 +639,6 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                               child: Center(child: CircularProgressIndicator()),
                             ),
                           if (popular != null) ...[
-
                             const SizedBox(height: 20),
                             const Text(
                               'Paling Populer',
@@ -636,7 +672,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                               );
                             }),
                           ],
-                          if (popular == null && recommended.isEmpty && !_loadingBrowse)
+                          if (popular == null &&
+                              recommended.isEmpty &&
+                              !_loadingBrowse)
                             Container(
                               padding: const EdgeInsets.symmetric(vertical: 40),
                               alignment: Alignment.center,
@@ -667,10 +705,11 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                       ],
                     ),
                   ),
+                ),
                 ],
               ),
             ),
-          ),
+            ),
         );
       },
     );
@@ -704,8 +743,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   }
 
   Widget _buildFeaturedCard(_ExploreRecipeItem recipe) {
-    final isBookmarked =
-        BookmarkService.instance.isRecipeBookmarked(recipe.summary.id);
+    final isBookmarked = BookmarkService.instance.isRecipeBookmarked(
+      recipe.summary.id,
+    );
     return GestureDetector(
       onTap: () => _openRecipeDetail(recipe),
       child: Container(
@@ -727,57 +767,57 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
           children: [
             Stack(
               children: [
-                Container(
+                SizedBox(
                   height: 190,
                   width: double.infinity,
-                  color: const Color(0xFFE8EEFB),
                   child: recipe.imageUrl != null
                       ? Image.network(
                           recipe.imageUrl!,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) =>
                               recipe.imageAsset != null
-                                  ? Image.asset(
-                                      recipe.imageAsset!,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : const SizedBox.expand(),
+                              ? Image.asset(
+                                  recipe.imageAsset!,
+                                  fit: BoxFit.cover,
+                                )
+                              : const RecipeImagePlaceholder(),
                         )
                       : (recipe.imageAsset != null
-                          ? Image.asset(
-                              recipe.imageAsset!,
-                              fit: BoxFit.cover,
-                            )
-                          : null),
+                            ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
+                            : const RecipeImagePlaceholder()),
                 ),
                 Positioned(
-                  top: 12,
-                  right: 12,
+                  top: 8,
+                  right: 8,
                   child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => _toggleBookmark(recipe),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x14000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            isBookmarked
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_outline_rounded,
+                            size: 20,
+                            color: isBookmarked
+                                ? const Color(0xFF084E38)
+                                : const Color(0xFF0F172A),
                           ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(
-                          isBookmarked
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_outline_rounded,
-                          size: 20,
-                          color: isBookmarked
-                              ? const Color(0xFF084E38)
-                              : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -823,60 +863,66 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                                 color: Color(0xFFEA580C),
                               ),
                             ),
-                            if (recipe.hasDiet) ...[const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: _isDiet(recipe)
-                                    ? const Color(0xFFD1FAE5)
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                _isDiet(recipe) ? 'Diet Sehat' : 'Non-Diet',
-                                style: TextStyle(
-                                  fontFamily: AppTextStyles.fontFamily,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                            if (recipe.hasDiet) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
                                   color: _isDiet(recipe)
-                                      ? const Color(0xFF065F46)
-                                      : const Color(0xFF475569),
+                                      ? const Color(0xFFD1FAE5)
+                                      : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  _isDiet(recipe) ? 'Diet Sehat' : 'Non-Diet',
+                                  style: TextStyle(
+                                    fontFamily: AppTextStyles.fontFamily,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: _isDiet(recipe)
+                                        ? const Color(0xFF065F46)
+                                        : const Color(0xFF475569),
+                                  ),
                                 ),
                               ),
-                            ),],
+                            ],
                           ],
                         ),
-                        if (recipe.hasRating) ...[const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 16,
-                              color: Color(0xFFF59E0B),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${recipe.rating}',
-                              style: const TextStyle(
-                                fontFamily: AppTextStyles.fontFamily,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                        if (recipe.hasRating) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: Color(0xFFF59E0B),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '(${recipe.reviewCount} ulasan)',
-                              style: const TextStyle(
-                                fontFamily: AppTextStyles.fontFamily,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF64748B),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${recipe.rating}',
+                                style: const TextStyle(
+                                  fontFamily: AppTextStyles.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),],
+                              const SizedBox(width: 4),
+                              Text(
+                                '(${recipe.reviewCount} ulasan)',
+                                style: const TextStyle(
+                                  fontFamily: AppTextStyles.fontFamily,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -924,8 +970,9 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   }
 
   Widget _buildRecommendationCard(_ExploreRecipeItem recipe) {
-    final isBookmarked =
-        BookmarkService.instance.isRecipeBookmarked(recipe.summary.id);
+    final isBookmarked = BookmarkService.instance.isRecipeBookmarked(
+      recipe.summary.id,
+    );
     return GestureDetector(
       onTap: () => _openRecipeDetail(recipe),
       child: Container(
@@ -947,28 +994,21 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Container(
+              child: SizedBox(
                 width: 76,
                 height: 76,
-                color: const Color(0xFFE8EEFB),
                 child: recipe.imageUrl != null
                     ? Image.network(
                         recipe.imageUrl!,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             recipe.imageAsset != null
-                                ? Image.asset(
-                                    recipe.imageAsset!,
-                                    fit: BoxFit.cover,
-                                  )
-                                : const SizedBox.expand(),
+                            ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
+                            : const RecipeImagePlaceholder(compact: true),
                       )
                     : (recipe.imageAsset != null
-                        ? Image.asset(
-                            recipe.imageAsset!,
-                            fit: BoxFit.cover,
-                          )
-                        : null),
+                          ? Image.asset(recipe.imageAsset!, fit: BoxFit.cover)
+                          : const RecipeImagePlaceholder(compact: true)),
               ),
             ),
             const SizedBox(width: 12),
@@ -993,14 +1033,15 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                         ),
                       ),
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _toggleBookmark(recipe),
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.fromLTRB(8, 2, 2, 8),
                           child: Icon(
                             isBookmarked
                                 ? Icons.bookmark_rounded
                                 : Icons.bookmark_outline_rounded,
-                            size: 20,
+                            size: 22,
                             color: isBookmarked
                                 ? const Color(0xFF084E38)
                                 : const Color(0xFF334155),
@@ -1039,60 +1080,66 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                           color: Color(0xFFEA580C),
                         ),
                       ),
-                      if (recipe.hasDiet) ...[const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _isDiet(recipe)
-                              ? const Color(0xFFD1FAE5)
-                              : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          _isDiet(recipe) ? 'Diet Sehat' : 'Non-Diet',
-                          style: TextStyle(
-                            fontFamily: AppTextStyles.fontFamily,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                      if (recipe.hasDiet) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
                             color: _isDiet(recipe)
-                                ? const Color(0xFF065F46)
-                                : const Color(0xFF475569),
+                                ? const Color(0xFFD1FAE5)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            _isDiet(recipe) ? 'Diet Sehat' : 'Non-Diet',
+                            style: TextStyle(
+                              fontFamily: AppTextStyles.fontFamily,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: _isDiet(recipe)
+                                  ? const Color(0xFF065F46)
+                                  : const Color(0xFF475569),
+                            ),
                           ),
                         ),
-                      ),],
+                      ],
                     ],
                   ),
-                  if (recipe.hasRating) ...[const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 14,
-                        color: Color(0xFFF59E0B),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${recipe.rating}',
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                  if (recipe.hasRating) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: Color(0xFFF59E0B),
                         ),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '(${recipe.reviewCount} ulasan)',
-                        style: const TextStyle(
-                          fontFamily: AppTextStyles.fontFamily,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF64748B),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${recipe.rating}',
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),],
+                        const SizedBox(width: 3),
+                        Text(
+                          '(${recipe.reviewCount} ulasan)',
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
