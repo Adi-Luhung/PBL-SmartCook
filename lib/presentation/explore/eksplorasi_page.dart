@@ -74,7 +74,11 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _dietNon,
   ];
 
-  final _random = Random();
+  static const _pageSize = 15;
+  static const _mixPageSize = 10;
+  static const _searchPageSize = 20;
+
+  final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   String _selectedCategory = 'Semua';
@@ -84,9 +88,22 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
 
   List<_ExploreRecipeItem> _browseItems = const [];
   List<_ExploreRecipeItem> _searchItems = const [];
+  final Set<int> _seenBrowseIds = <int>{};
+  int _browseOffset = 0;
+  int _dietOffset = 0;
+  int _nonDietOffset = 0;
+  bool _hasMoreDiet = true;
+  bool _hasMoreNonDiet = true;
+  bool _hasMoreBrowse = true;
   bool _loadingBrowse = true;
-  bool _loadingSearch = false;
+  bool _loadingMoreBrowse = false;
   bool _browseError = false;
+  bool _loadMoreBrowseError = false;
+
+  int _searchLimit = _searchPageSize;
+  bool _hasMoreSearch = false;
+  bool _loadingSearch = false;
+  bool _loadingMoreSearch = false;
   Timer? _debounce;
   int _browseSeq = 0;
   int _searchSeq = 0;
@@ -103,9 +120,29 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _loadBrowse(initial: true);
     if (widget.searchKeyword.trim().isNotEmpty) {
       _applyExternalSearch(widget.searchKeyword);
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 250) return;
+
+    if (_searchQuery.trim().isNotEmpty) {
+      if (_hasMoreSearch && !_loadingSearch && !_loadingMoreSearch) {
+        _loadMoreSearch();
+      }
+    } else {
+      if (_hasMoreBrowse &&
+          !_loadingBrowse &&
+          !_loadingMoreBrowse &&
+          !_loadMoreBrowseError) {
+        _loadMoreBrowse();
+      }
     }
   }
 
@@ -135,6 +172,8 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
@@ -174,8 +213,75 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _loadBrowse();
   }
 
+  Future<List<RecipeSummary>> _fetchNextBrowsePage() async {
+    final repo = ref.read(recipeRepositoryProvider);
+    if (_categoryFilter == null && _dietFilter == null) {
+      final results = await Future.wait([
+        _hasMoreDiet
+            ? repo.exploreRecipes(
+                maxKkal: _mealBudget.toDouble(),
+                limit: _mixPageSize,
+                offset: _dietOffset,
+              )
+            : Future.value(const <RecipeSummary>[]),
+        _hasMoreNonDiet
+            ? repo.exploreRecipes(
+                minKkal: (_mealBudget + 1).toDouble(),
+                limit: _mixPageSize,
+                offset: _nonDietOffset,
+              )
+            : Future.value(const <RecipeSummary>[]),
+      ]);
+      final dietRows = results[0];
+      final nonDietRows = results[1];
+
+      _dietOffset += dietRows.length;
+      _nonDietOffset += nonDietRows.length;
+      _hasMoreDiet = _hasMoreDiet && dietRows.length >= _mixPageSize;
+      _hasMoreNonDiet = _hasMoreNonDiet && nonDietRows.length >= _mixPageSize;
+      _hasMoreBrowse = _hasMoreDiet || _hasMoreNonDiet;
+
+      final rows = <RecipeSummary>[];
+      final maxLen = max(dietRows.length, nonDietRows.length);
+      for (var i = 0; i < maxLen; i++) {
+        if (i < dietRows.length && _seenBrowseIds.add(dietRows[i].id)) {
+          rows.add(dietRows[i]);
+        }
+        if (i < nonDietRows.length && _seenBrowseIds.add(nonDietRows[i].id)) {
+          rows.add(nonDietRows[i]);
+        }
+      }
+      return rows;
+    }
+
+    final rows = await repo.exploreRecipes(
+      category: _categoryFilter,
+      maxKkal: _maxKkal,
+      minKkal: _minKkal,
+      limit: _pageSize,
+      offset: _browseOffset,
+    );
+    _browseOffset += rows.length;
+    _hasMoreBrowse = rows.length >= _pageSize;
+
+    return [
+      for (final row in rows)
+        if (_seenBrowseIds.add(row.id)) row,
+    ];
+  }
+
   Future<void> _loadBrowse({bool initial = false}) async {
     final seq = ++_browseSeq;
+    _seenBrowseIds.clear();
+    _browseOffset = 0;
+    _dietOffset = 0;
+    _nonDietOffset = 0;
+    _hasMoreDiet = true;
+    _hasMoreNonDiet = true;
+    _hasMoreBrowse = true;
+    _loadingMoreBrowse = false;
+    _loadMoreBrowseError = false;
+
     if (!initial) {
       setState(() {
         _loadingBrowse = true;
@@ -183,62 +289,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
       });
     }
     try {
-      final repo = ref.read(recipeRepositoryProvider);
-      List<RecipeSummary> rows;
-      if (_categoryFilter == null && _dietFilter == null) {
-        final results = await Future.wait([
-          repo.exploreRecipes(
-            maxKkal: _mealBudget.toDouble(),
-            limit: 10,
-            offset: _random.nextInt(3000),
-          ),
-          repo.exploreRecipes(
-            minKkal: (_mealBudget + 1).toDouble(),
-            limit: 10,
-            offset: _random.nextInt(150),
-          ),
-        ]);
-        var dietRows = results[0];
-        var nonDietRows = results[1];
-        if (dietRows.isEmpty) {
-          dietRows = await repo.exploreRecipes(
-            maxKkal: _mealBudget.toDouble(),
-            limit: 10,
-          );
-        }
-        if (nonDietRows.isEmpty) {
-          nonDietRows = await repo.exploreRecipes(
-            minKkal: (_mealBudget + 1).toDouble(),
-            limit: 10,
-          );
-        }
-        rows = <RecipeSummary>[];
-        final seen = <int>{};
-        final maxLen = max(dietRows.length, nonDietRows.length);
-        for (var i = 0; i < maxLen; i++) {
-          if (i < dietRows.length && seen.add(dietRows[i].id)) {
-            rows.add(dietRows[i]);
-          }
-          if (i < nonDietRows.length && seen.add(nonDietRows[i].id)) {
-            rows.add(nonDietRows[i]);
-          }
-        }
-      } else {
-        final maxOffset = _categoryFilter == null ? 3000 : 150;
-        rows = await repo.exploreRecipes(
-          category: _categoryFilter,
-          maxKkal: _maxKkal,
-          minKkal: _minKkal,
-          offset: _random.nextInt(maxOffset),
-        );
-        if (rows.isEmpty) {
-          rows = await repo.exploreRecipes(
-            category: _categoryFilter,
-            maxKkal: _maxKkal,
-            minKkal: _minKkal,
-          );
-        }
-      }
+      final rows = await _fetchNextBrowsePage();
       if (!mounted || seq != _browseSeq) return;
       setState(() {
         _browseItems = rows.map(_ExploreRecipeItem.fromSummary).toList();
@@ -254,8 +305,37 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     }
   }
 
+  Future<void> _loadMoreBrowse() async {
+    if (_loadingBrowse || _loadingMoreBrowse || !_hasMoreBrowse) return;
+    final seq = _browseSeq;
+    setState(() {
+      _loadingMoreBrowse = true;
+      _loadMoreBrowseError = false;
+    });
+    try {
+      final rows = await _fetchNextBrowsePage();
+      if (!mounted || seq != _browseSeq) return;
+      setState(() {
+        _browseItems = [
+          ..._browseItems,
+          ...rows.map(_ExploreRecipeItem.fromSummary),
+        ];
+        _loadingMoreBrowse = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _browseSeq) return;
+      setState(() {
+        _loadingMoreBrowse = false;
+        _loadMoreBrowseError = true;
+      });
+    }
+  }
+
   void _scheduleSearch() {
     _debounce?.cancel();
+    _searchLimit = _searchPageSize;
+    _hasMoreSearch = false;
+    _loadingMoreSearch = false;
     if (_searchQuery.trim().isEmpty) {
       _searchItems = const [];
       _loadingSearch = false;
@@ -265,7 +345,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
     _debounce = Timer(const Duration(milliseconds: 350), _runSearch);
   }
 
-  Future<void> _runSearch() async {
+  Future<void> _runSearch({bool loadMore = false}) async {
     final query = _searchQuery.trim();
     if (query.isEmpty) return;
     final seq = ++_searchSeq;
@@ -277,19 +357,33 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
             category: _categoryFilter,
             maxKkal: _maxKkal,
             minKkal: _minKkal,
+            limit: _searchLimit,
           );
       if (!mounted || seq != _searchSeq) return;
       setState(() {
         _searchItems = rows.map(_ExploreRecipeItem.fromSummary).toList();
+        _hasMoreSearch = rows.length >= _searchLimit;
         _loadingSearch = false;
+        _loadingMoreSearch = false;
       });
     } catch (_) {
       if (!mounted || seq != _searchSeq) return;
       setState(() {
-        _searchItems = const [];
+        if (!loadMore) _searchItems = const [];
+        _hasMoreSearch = false;
         _loadingSearch = false;
+        _loadingMoreSearch = false;
       });
     }
+  }
+
+  Future<void> _loadMoreSearch() async {
+    if (_loadingSearch || _loadingMoreSearch || !_hasMoreSearch) return;
+    setState(() {
+      _loadingMoreSearch = true;
+      _searchLimit += _searchPageSize;
+    });
+    await _runSearch(loadMore: true);
   }
 
   Future<void> _handleRefresh() async {
@@ -365,6 +459,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                   child: AppRefresh(
                     onRefresh: _handleRefresh,
                     child: ListView(
+                      controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
@@ -624,7 +719,7 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                                 ],
                               ),
                             )
-                          else
+                          else ...[
                             ...List.generate(searchResults.length, (index) {
                               final item = searchResults[index];
                               return Padding(
@@ -632,6 +727,13 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                                 child: _buildRecommendationCard(item),
                               );
                             }),
+                            _buildPaginationFooter(
+                              isLoadingMore: _loadingMoreSearch,
+                              hasMore: _hasMoreSearch,
+                              hasError: false,
+                              onLoadMore: _loadMoreSearch,
+                            ),
+                          ],
                         ] else ...[
                           if (_loadingBrowse && _browseItems.isEmpty)
                             const Padding(
@@ -672,6 +774,13 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
                               );
                             }),
                           ],
+                          if (_browseItems.isNotEmpty)
+                            _buildPaginationFooter(
+                              isLoadingMore: _loadingMoreBrowse,
+                              hasMore: _hasMoreBrowse,
+                              hasError: _loadMoreBrowseError,
+                              onLoadMore: _loadMoreBrowse,
+                            ),
                           if (popular == null &&
                               recommended.isEmpty &&
                               !_loadingBrowse)
@@ -712,6 +821,110 @@ class _EksplorasiPageState extends ConsumerState<EksplorasiPage> {
             ),
         );
       },
+    );
+  }
+
+  Widget _buildPaginationFooter({
+    required bool isLoadingMore,
+    required bool hasMore,
+    required bool hasError,
+    required VoidCallback onLoadMore,
+  }) {
+    if (isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: Color(0xFF084E38),
+              ),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'Memuat resep lainnya...',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (hasError) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: TextButton.icon(
+            onPressed: onLoadMore,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              size: 16,
+              color: Color(0xFF084E38),
+            ),
+            label: const Text(
+              'Gagal memuat resep lainnya. Coba lagi',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF084E38),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (hasMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: OutlinedButton.icon(
+            onPressed: onLoadMore,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF084E38),
+              side: const BorderSide(color: Color(0xFF084E38)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            ),
+            icon: const Icon(Icons.expand_more_rounded, size: 18),
+            label: const Text(
+              'Muat Lebih Banyak',
+              style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 16),
+      child: Center(
+        child: Text(
+          'Semua resep sudah ditampilkan',
+          style: TextStyle(
+            fontFamily: AppTextStyles.fontFamily,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF94A3B8),
+          ),
+        ),
+      ),
     );
   }
 
