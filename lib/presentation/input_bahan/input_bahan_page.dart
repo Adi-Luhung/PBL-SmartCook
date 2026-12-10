@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/ingredient_service.dart';
+import '../../core/services/ml_service.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/ingredient_classifier.dart';
 import '../../core/utils/text_utils.dart';
@@ -288,6 +291,10 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
   String _activeCategory = 'Protein dan Lauk';
   String _searchQuery = '';
   bool _isSelectedIngredientsExpanded = true;
+  MlCategoryResult? _predictedCategory;
+  bool _predictingCategory = false;
+  Timer? _categoryDebounce;
+  int _categorySeq = 0;
 
   @override
   void initState() {
@@ -299,12 +306,47 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
+    if (_selected.isNotEmpty) {
+      _scheduleCategoryPrediction();
+    }
   }
 
   @override
   void dispose() {
+    _categoryDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _scheduleCategoryPrediction() {
+    _categoryDebounce?.cancel();
+    final seq = ++_categorySeq;
+    if (_selected.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _predictedCategory = null;
+          _predictingCategory = false;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _predictingCategory = true);
+    }
+
+    final ingredientsText = _selected.join(', ');
+    _categoryDebounce = Timer(const Duration(milliseconds: 450), () async {
+      final result = await ref.read(mlServiceProvider).predictCategory(
+            title: '',
+            ingredients: ingredientsText,
+          );
+      if (!mounted || seq != _categorySeq) return;
+      setState(() {
+        _predictedCategory = result;
+        _predictingCategory = false;
+      });
+    });
   }
 
   Future<void> _handleRefresh() async {
@@ -323,6 +365,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       }
       IngredientService.instance.setSelectedIngredients(_selected.toList());
     });
+    _scheduleCategoryPrediction();
   }
 
   void _removeIngredient(String name) {
@@ -330,6 +373,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       _selected.remove(name);
       IngredientService.instance.setSelectedIngredients(_selected.toList());
     });
+    _scheduleCategoryPrediction();
   }
 
   void _clearAllSelected() {
@@ -337,6 +381,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
       _selected.clear();
       IngredientService.instance.setSelectedIngredients(_selected.toList());
     });
+    _scheduleCategoryPrediction();
   }
 
   void _showNotification(String message, {bool isError = false}) {
@@ -362,6 +407,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         _selected.add(name);
         IngredientService.instance.setSelectedIngredients(_selected.toList());
       });
+      _scheduleCategoryPrediction();
       _searchController.clear();
       _showNotification('Ditambahkan: $name');
     } catch (_) {
@@ -374,6 +420,7 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         _selected.add(name);
         IngredientService.instance.setSelectedIngredients(_selected.toList());
       });
+      _scheduleCategoryPrediction();
       _searchController.clear();
       _showNotification('Ditambahkan: $name');
     }
@@ -395,11 +442,16 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
         _showNotification('Bahan yang dipilih belum dikenali.', isError: true);
         return;
       }
+      final detected = (_predictedCategory != null &&
+              _predictedCategory!.confidence >= 60.0)
+          ? _predictedCategory!.predictedCategory
+          : null;
       ref.read(searchQueryProvider.notifier).set(
         SearchQuery(
           names: names,
           ids: hits.map((h) => h.id).toList(),
           canonical: hits.map((h) => h.name).toList(),
+          detectedCategory: detected,
         ),
       );
       if (widget.onSearchRecipesWithIngredients != null) {
@@ -643,6 +695,60 @@ class _InputBahanPageState extends ConsumerState<InputBahanPage> {
               ),
             ),
             const SizedBox(height: 8),
+            if (_predictingCategory || _predictedCategory != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFFA7F3D0),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      if (_predictingCategory)
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF084E38),
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 15,
+                          color: Color(0xFF084E38),
+                        ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _predictingCategory
+                              ? 'Mendeteksi kategori masakan...'
+                              : 'Kategori terdeteksi: Olahan ${titleCase(_predictedCategory!.predictedCategory)} (${_predictedCategory!.confidence.round()}%)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppTextStyles.fontFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: Row(

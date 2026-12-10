@@ -17,20 +17,31 @@ class MlCategoryResult {
   final String mlModel;
 }
 
+class MlRecommendedRecipe {
+  const MlRecommendedRecipe({
+    required this.title,
+    this.category,
+    required this.similarityScore,
+    required this.matchPercent,
+  });
+
+  final String title;
+  final String? category;
+  final double similarityScore;
+  final int matchPercent;
+}
+
 /// Service untuk menghubungkan aplikasi Flutter ke REST API Microservice Machine Learning (Python FastAPI).
-/// Backend ML hanya melayani klasifikasi kategori resep (/predict-category).
+/// Melayani Modul 1 (/recommend - TF-IDF + Cosine Similarity) dan Modul 2 (/predict-category - Logistic Regression).
+/// Personalisasi diet (BMI x TDEE) ditangani secara deterministik (if-else WHO + Mifflin-St Jeor) di nutrition.dart.
 class MlService {
   MlService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
 
   /// Daftar URL target untuk mencoba koneksi ke server Python ML:
-  /// 1. Prioritas utama: Nilai dari --dart-define=ML_API_URL
-  /// 2. Jika di Android:
-  ///    - http://127.0.0.1:8000 (bekerja langsung via USB dengan adb reverse)
-  ///    - http://10.0.2.2:8000 (Android Emulator)
-  /// 3. Jika Windows / Web / Cloud:
-  ///    - https://pbl-smartcook.onrender.com
+  /// 1. Prioritas utama: Nilai dari --dart-define=ML_API_URL (default: https://pbl-smartcook.onrender.com)
+  /// 2. Fallback lokal jika env kosong
   static List<String> get candidateUrls {
     if (Env.mlApiUrl.isNotEmpty) {
       final u = Env.mlApiUrl.endsWith('/')
@@ -63,7 +74,51 @@ class MlService {
     return false;
   }
 
-  /// Auto-tagging kategori protein resep baru menggunakan Logistic Regression.
+  /// Modul 1: Rekomendasi resep berbasis TF-IDF + Cosine Similarity dari server ML.
+  Future<List<MlRecommendedRecipe>> recommendFromMl({
+    required List<String> ingredients,
+    int limit = 25,
+  }) async {
+    if (ingredients.isEmpty) return const [];
+    for (final base in candidateUrls) {
+      try {
+        final res = await _client
+            .post(
+              Uri.parse('$base/recommend'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'ingredients': ingredients,
+                'limit': limit,
+              }),
+            )
+            .timeout(const Duration(seconds: 15));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final list = (data['recipes'] as List?) ?? const [];
+          return list
+              .whereType<Map>()
+              .map((e) => MlRecommendedRecipe(
+                    title: (e['Title'] ?? e['title'] ?? '').toString(),
+                    category: (e['Category'] ?? e['category'])?.toString(),
+                    similarityScore:
+                        (e['similarity_score'] as num?)?.toDouble() ?? 0.0,
+                    matchPercent: (e['match_percent'] as num?)?.toInt() ?? 0,
+                  ))
+              .where((r) => r.title.isNotEmpty)
+              .toList();
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('[MlService] Gagal recommendFromMl pada $base: $e');
+        }
+        continue;
+      }
+    }
+    return const [];
+  }
+
+  /// Modul 2: Auto-tagging kategori protein resep baru menggunakan Logistic Regression.
   Future<MlCategoryResult?> predictCategory({
     required String title,
     required String ingredients,

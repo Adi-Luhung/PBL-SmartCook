@@ -434,9 +434,16 @@ class _RecommendationPageState extends ConsumerState<RecommendationPage> {
           filtered = List<RecipeMatch>.from(list);
         }
 
+        final preferredCat = query.detectedCategory?.trim().toLowerCase();
         filtered.sort((a, b) {
           final calA = caloriesPerPortion(a.kalori, a.beratG);
           final calB = caloriesPerPortion(b.kalori, b.beratG);
+
+          if (preferredCat != null && preferredCat.isNotEmpty) {
+            final matchCatA = (a.category ?? '').trim().toLowerCase() == preferredCat;
+            final matchCatB = (b.category ?? '').trim().toLowerCase() == preferredCat;
+            if (matchCatA != matchCatB) return matchCatB ? 1 : -1;
+          }
 
           if (_sortMode == _RecommendationSort.lowestCalories) {
             final calCmp = calA.compareTo(calB);
