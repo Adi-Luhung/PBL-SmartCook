@@ -4,10 +4,11 @@ import re
 import json
 import joblib
 import numpy as np
-from typing import Optional
+from typing import List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sklearn.metrics.pairwise import cosine_similarity
 
 # ── Dependency Analyzer untuk Model TF-IDF ──────────────────────────────────
 KAMUS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', 'kamus_normalisasi.json')
@@ -45,16 +46,19 @@ sys.modules['__main__'].SmartCookAnalyzer = SmartCookAnalyzer
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, 'models')
 
-print("Memuat model klasifikasi kategori SmartCook...")
+print("Memuat model Machine Learning SmartCook (TF-IDF Recommender & Logistic Regression Kategori)...")
 model_kategori_lr = joblib.load(os.path.join(MODELS_DIR, 'model_kategori_lr.joblib'))
 vec_kategori = joblib.load(os.path.join(MODELS_DIR, 'vec_kategori.joblib'))
-print("Model klasifikasi kategori berhasil dimuat!")
+vec_recom = joblib.load(os.path.join(MODELS_DIR, 'vec_recom.joblib'))
+matrix_recom = joblib.load(os.path.join(MODELS_DIR, 'matrix_recom.joblib'))
+recipes_meta = joblib.load(os.path.join(MODELS_DIR, 'recipes_meta.joblib'))
+print(f"Model berhasil dimuat! Resep tersedia: {len(recipes_meta):,}")
 
 # ── Inisialisasi FastAPI ────────────────────────────────────────────────────
 app = FastAPI(
     title="SmartCook Machine Learning API",
-    description="REST API Microservice untuk Klasifikasi Kategori Resep (Auto-Tagging Protein)",
-    version="2.0.0"
+    description="REST API Microservice untuk Rekomendasi Resep (TF-IDF + Cosine Similarity) & Klasifikasi Kategori Resep (Logistic Regression)",
+    version="2.1.0"
 )
 
 app.add_middleware(
@@ -67,19 +71,28 @@ app.add_middleware(
 
 # ── Schemas ─────────────────────────────────────────────────────────────────
 class CategoryPredictionRequest(BaseModel):
-    title: str
+    title: str = ""
     ingredients: str
+
+class RecommendationRequest(BaseModel):
+    ingredients: List[str]
+    limit: Optional[int] = 25
 
 # ── Endpoints ───────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
     return {
         "app": "SmartCook Machine Learning Service",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "status": "online",
-        "architecture": "Pilihan A (Hanya Klasifikasi Kategori Resep)",
+        "models_loaded": {
+            "modul_1_recommender": f"TF-IDF + Cosine Similarity ({len(recipes_meta):,} recipes)",
+            "modul_2_category_classifier": "Logistic Regression + N-Gram TF-IDF"
+        },
+        "diet_personalization": "Rule-Based WHO BMI + Mifflin-St Jeor (di aplikasi Flutter)",
         "endpoints": {
             "health": "GET /health",
+            "recommend": "POST /recommend",
             "predict_category": "POST /predict-category"
         }
     }
@@ -113,6 +126,37 @@ def predict_category(req: CategoryPredictionRequest):
         "predicted_category": pred_category,
         "confidence": round(confidence * 100, 2),
         "ml_model": "LogisticRegression(C=5.0)"
+    }
+
+@app.post("/recommend")
+def recommend_recipes(req: RecommendationRequest):
+    """
+    Modul 1 ML: Rekomendasi resep berbasis TF-IDF + Cosine Similarity.
+    """
+    if not req.ingredients:
+        raise HTTPException(status_code=400, detail="Daftar bahan tidak boleh kosong.")
+
+    query_str = ", ".join(req.ingredients)
+    query_vec = vec_recom.transform([query_str])
+    sims = cosine_similarity(query_vec, matrix_recom).flatten()
+
+    top_indices = np.argsort(-sims)[: (req.limit or 25)]
+    results = []
+
+    for idx in top_indices:
+        score = float(sims[idx])
+        if score <= 0.0:
+            continue
+        rec = dict(recipes_meta[idx])
+        rec['similarity_score'] = round(score, 4)
+        rec['match_percent'] = int(round(score * 100))
+        results.append(rec)
+
+    return {
+        "status": "success",
+        "count": len(results),
+        "recipes": results,
+        "ml_model": "TF-IDF + Cosine Similarity"
     }
 
 if __name__ == '__main__':

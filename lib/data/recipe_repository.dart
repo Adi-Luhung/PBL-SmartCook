@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/services/cook_doc_service.dart';
+import '../core/services/ml_service.dart';
 import 'models.dart';
 
 class RecipeRepository {
@@ -90,6 +91,91 @@ class RecipeRepository {
       }
     }
     return list;
+  }
+
+  /// Memetakan hasil rekomendasi dari server ML Render (berdasarkan judul & kategori)
+  /// ke baris resep nyata di Supabase agar ID, foto, kalori, dan daftar bahan akurat.
+  Future<List<RecipeMatch>> hydrateMlRecommendations(
+    List<MlRecommendedRecipe> mlRecs, {
+    required List<String> userIngredients,
+  }) async {
+    if (mlRecs.isEmpty) return const [];
+
+    final titles = mlRecs.map((e) => e.title).toSet().toList();
+    final rows = await _db
+        .from('recipes')
+        .select(
+          'id,title,category,total_steps,total_ingredients,kalori,berat_g,image_url,recipe_ingredients(ingredients(name))',
+        )
+        .inFilter('title', titles) as List;
+
+    if (rows.isEmpty) return const [];
+
+    final byTitleAndCat = <String, Map<String, dynamic>>{};
+    final byTitle = <String, Map<String, dynamic>>{};
+    for (final raw in rows) {
+      final m = raw as Map<String, dynamic>;
+      final t = (m['title'] as String? ?? '').trim().toLowerCase();
+      final c = (m['category'] as String? ?? '').trim().toLowerCase();
+      if (t.isEmpty) continue;
+      byTitleAndCat.putIfAbsent('$t|$c', () => m);
+      byTitle.putIfAbsent(t, () => m);
+    }
+
+    final normalizedUser = userIngredients
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    final seenIds = <int>{};
+    final result = <RecipeMatch>[];
+
+    for (final rec in mlRecs) {
+      final t = rec.title.trim().toLowerCase();
+      final c = (rec.category ?? '').trim().toLowerCase();
+      final row = byTitleAndCat['$t|$c'] ?? byTitle[t];
+      if (row == null) continue;
+
+      final id = (row['id'] as num).toInt();
+      if (!seenIds.add(id)) continue;
+
+      final recipeIngs = <String>[];
+      for (final ri in (row['recipe_ingredients'] as List?) ?? const []) {
+        final name = ((ri as Map)['ingredients'] as Map?)?['name'] as String?;
+        if (name != null && name.isNotEmpty) recipeIngs.add(name);
+      }
+
+      final matchedNames = <String>[];
+      for (final ing in recipeIngs) {
+        final low = ing.toLowerCase();
+        final isHit = normalizedUser.any(
+          (u) => low == u || low.contains(u) || u.contains(low),
+        );
+        if (isHit) matchedNames.add(ing);
+      }
+
+      final totalIngs = (row['total_ingredients'] as num?)?.toInt() ??
+          recipeIngs.length;
+
+      result.add(
+        RecipeMatch(
+          id: id,
+          title: row['title'] as String,
+          category: row['category'] as String?,
+          totalSteps: (row['total_steps'] as num?)?.toInt() ?? 0,
+          matched: matchedNames.length,
+          total: totalIngs > 0 ? totalIngs : 1,
+          score: rec.similarityScore,
+          matchedNames: matchedNames,
+          kalori: (row['kalori'] as num?)?.toDouble(),
+          beratG: (row['berat_g'] as num?)?.toDouble(),
+          totalIngredients: totalIngs,
+          imageUrl: row['image_url'] as String?,
+        ),
+      );
+    }
+
+    return result;
   }
 
   Future<List<RecipeSummary>> featured({int limit = 5}) async {

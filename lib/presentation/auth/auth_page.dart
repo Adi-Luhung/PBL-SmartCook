@@ -20,6 +20,7 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   late final PageController _pageController;
   StreamSubscription<AuthState>? _authSub;
+  bool _didCloseOnAuth = false;
 
   @override
   void initState() {
@@ -34,7 +35,11 @@ class _AuthPageState extends State<AuthPage> {
             .push(MaterialPageRoute(builder: (_) => const ResetPasswordPage()));
         return;
       }
-      if (data.session != null && mounted && Navigator.canPop(context)) {
+      if (data.session != null &&
+          !_didCloseOnAuth &&
+          mounted &&
+          Navigator.canPop(context)) {
+        _didCloseOnAuth = true;
         Navigator.of(context).pop();
       }
     });

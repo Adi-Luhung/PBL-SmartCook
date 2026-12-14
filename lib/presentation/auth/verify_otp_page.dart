@@ -22,7 +22,7 @@ class VerifyOtpPage extends StatefulWidget {
 }
 
 class _VerifyOtpPageState extends State<VerifyOtpPage> {
-  static const int _otpLength = 4;
+  static const int _otpLength = 6;
   static const int _initialSeconds = 180;
 
   late final List<TextEditingController> _controllers;
@@ -286,16 +286,16 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
                           return Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: index == 0 || index == _otpLength - 1
-                                  ? 6
-                                  : 7,
+                                  ? 4
+                                  : 5,
                             ),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 140),
-                              width: 64,
-                              height: 64,
+                              width: 52,
+                              height: 58,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(16),
                                 border: isFocused
                                     ? Border.all(
                                         color: const Color(0xFF084E38),
